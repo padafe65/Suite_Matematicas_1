@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .chalkboard {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      border-radius: 16px;
+      border: 2px solid #334155;
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 2px;
+      line-height: 1.05;
+      font-size: 0.88em;
+    }
+    .frac .num { border-bottom: 1.6px solid currentColor; padding: 0 3px 1px 3px; }
+    .frac .den { padding: 1px 3px 0 3px; }
+    .galera {
+      border-left: 3px solid #22d3ee;
+      border-bottom: 3px solid #22d3ee;
+      padding: 4px 14px;
+      display: inline-block;
+      min-width: 110px;
+    }
+    .line-green { border-bottom: 2.5px solid #4ade80; }
+    .line-white { border-bottom: 2px solid #cbd5e1; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-3">
+  <div class="max-w-5xl mx-auto space-y-3">
+
+    <!-- Panel de entrada -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-slate-800">Tablero Interactivo Baldor · Multivariable</h2>
+        <select id="modoSelect" class="text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
+          <option value="multiplicacion">✖️ Multiplicación vertical (por columnas)</option>
+          <option value="division">➗ División larga (con galera)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-slate-600">Enunciado (editable):</label>
+        <input id="enunciado" type="text" placeholder="Escribe o crea tu propio ejercicio..."
+               class="w-full mt-1 text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50" />
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+        <div class="md:col-span-5">
+          <label id="lblA" class="text-xs font-bold text-blue-700">Multiplicando (A):</label>
+          <input id="inputA" type="text" value="3a^3*b + 2a^2 + 2ab - 3"
+                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+        <div class="md:col-span-5">
+          <label id="lblB" class="text-xs font-bold text-amber-700">Multiplicador (B):</label>
+          <input id="inputB" type="text" value="a + 3"
+                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+        <div class="md:col-span-2">
+          <button id="btnResolver" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-3 py-1.5 rounded-lg">
+            Acomodar
+          </button>
+        </div>
+      </div>
+      <div class="text-[11px] text-slate-500">
+        Soporta múltiples letras (ej: <code>3a^3*b + 2a^2 + 2ab - 3</code>, <code>x^3*y^2*z + 2xy</code>) y fracciones (<code>1/2*a - 1/3*b</code>).
+      </div>
+    </div>
+
+    <!-- Tablero estilo pizarra -->
+    <div id="board" class="chalkboard p-5 overflow-x-auto space-y-5"></div>
+
+  </div>
+
+  <script>
+    function gcd(a, b) {
+      a = a < 0n ? -a : a; b = b < 0n ? -b : b;
+      while (b !== 0n) { const t = a % b; a = b; b = t; }
+      return a || 1n;
+    }
+    class Frac {
+      constructor(n, d = 1n) {
+        if (d === 0n) throw new Error("División por cero");
+        if (d < 0n) { n = -n; d = -d; }
+        const g = gcd(n, d);
+        this.n = n / g; this.d = d / g;
+      }
+      isZero() { return this.n === 0n; }
+      isNeg() { return this.n < 0n; }
+      abs() { return new Frac(this.n < 0n ? -this.n : this.n, this.d); }
+      neg() { return new Frac(-this.n, this.d); }
+      add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
+      mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
+      div(o) { return new Frac(this.n * o.d, this.d * o.n); }
+      toHtml(absOnly = false) {
+        const f = absOnly ? this.abs() : this;
+        if (f.d === 1n) return `${f.n}`;
+        return `<span class="frac"><span class="num">${f.n}</span><span class="den">${f.d}</span></span>`;
+      }
+    }
+
+    // Clave canónica de la parte literal: ej. {a:3, b:1} -> "a^3|b^1"
+    function varsToKey(vars) {
+      const keys = Object.keys(vars).filter(k => vars[k] !== 0).sort();
+      return keys.map(k => `${k}^${vars[k]}`).join('|');
+    }
+
+    function keyToVars(key) {
+      const vars = {};
+      if (!key) return vars;
+      for (const part of key.split('|')) {
+        const [v, e] = part.split('^');
+        vars[v] = parseInt(e, 10);
+      }
+      return vars;
+    }
+
+    function mulVars(v1, v2) {
+      const res = { ...v1 };
+      for (const [k, e] of Object.entries(v2)) {
+        res[k] = (res[k] || 0) + e;
+        if (res[k] === 0) delete res[k];
+      }
+      return res;
+    }
+
+    function divVars(v1, v2) {
+      const res = { ...v1 };
+      for (const [k, e] of Object.entries(v2)) {
+        res[k] = (res[k] || 0) - e;
+        if (res[k] === 0) delete res[k];
+      }
+      return res;
+    }
+
+    function parseFrac(s) {
+      s = s.replace(/\s+/g, '');
+      if (!s || s === '+') return new Frac(1n, 1n);
+      if (s === '-') return new Frac(-1n, 1n);
+      const m = s.match(/^([+-]?\d+)(?:\/(\d+))?$/);
+      if (!m) return new Frac(1n, 1n);
+      return new Frac(BigInt(m[1]), m[2] ? BigInt(m[2]) : 1n);
+    }
+
+    // Parsea polinomio multivariable -> Map(varKey -> Frac)
+    function parsePoly(raw) {
+      let s = raw.replace(/\s+/g, '').replace(/−/g, '-').replace(/\*/g, '').replace(/\(/g, '').replace(/\)/g, '');
+      const map = new Map();
+      if (!s) return map;
+      if (s[0] !== '+' && s[0] !== '-') s = '+' + s;
+      const terms = s.match(/[+-][^+-]+/g) || [];
+      for (const t of terms) {
+        const mCoef = t.match(/^([+-]?\d+(?:\/\d+)?|[+-])/);
+        const coefStr = mCoef ? mCoef[0] : '+1';
+        const coef = parseFrac(coefStr);
+        const rest = t.slice(coefStr.length);
+        const vars = {};
+        const varRegex = /([a-zA-Z])(?:\^(-?\d+))?/g;
+        let mv;
+        while ((mv = varRegex.exec(rest)) !== null) {
+          const v = mv[1];
+          const exp = mv[2] ? parseInt(mv[2], 10) : 1;
+          vars[v] = (vars[v] || 0) + exp;
+          if (vars[v] === 0) delete vars[v];
+        }
+        if (coef.isZero()) continue;
+        const key = varsToKey(vars);
+        const prev = map.get(key) || new Frac(0n, 1n);
+        const sum = prev.add(coef);
+        if (sum.isZero()) map.delete(key);
+        else map.set(key, sum);
+      }
+      return map;
+    }
+
+    function detectMainVar(mapA, mapB) {
+      const letters = new Set();
+      for (const k of [...mapA.keys(), ...mapB.keys()]) {
+        Object.keys(keyToVars(k)).forEach(l => letters.add(l));
+      }
+      const arr = [...letters].sort();
+      return arr[0] || 'x';
+    }
+
+    function sortKeys(keys, mainVar) {
+      return [...keys].sort((k1, k2) => {
+        const v1 = keyToVars(k1), v2 = keyToVars(k2);
+        const d1 = v1[mainVar] || 0, d2 = v2[mainVar] || 0;
+        if (d1 !== d2) return d2 - d1;
+        return k1.localeCompare(k2);
+      });
+    }
+
+    function fmtVarsHtml(key) {
+      const vars = keyToVars(key);
+      return Object.keys(vars).sort().map(v => {
+        const e = vars[v];
+        return e === 1 ? v : `${v}<sup>${e}</sup>`;
+      }).join('');
+    }
+
+    function fmtTerm(coef, key, showPlus = false) {
+      if (!coef || coef.isZero()) return '';
+      const sign = coef.isNeg() ? '− ' : (showPlus ? '+ ' : '');
+      const ac = coef.abs();
+      const hasVars = key !== '';
+      const showCoef = !(hasVars && ac.n === 1n && ac.d === 1n);
+      const cHtml = showCoef ? ac.toHtml(true) : '';
+      return `${sign}${cHtml}${fmtVarsHtml(key)}`;
+    }
+
+    function fmtPolyInline(map, mainVar) {
+      const keys = sortKeys(map.keys(), mainVar);
+      if (keys.length === 0) return '0';
+      return keys.map((k, i) => fmtTerm(map.get(k), k, i > 0)).join(' ');
+    }
+
+    function renderMult(strA, strB) {
+      const A = parsePoly(strA);
+      const B = parsePoly(strB);
+      const mainVar = detectMainVar(A, B);
+      const keysA = sortKeys(A.keys(), mainVar);
+      const keysB = sortKeys(B.keys(), mainVar);
+
+      const filas = [];
+      const aux = [];
+      const total = new Map();
+
+      for (const kb of keysB) {
+        const cb = B.get(kb);
+        const vb = keyToVars(kb);
+        const fila = new Map();
+        for (const ka of keysA) {
+          const ca = A.get(ka);
+          const va = keyToVars(ka);
+          const prodC = ca.mul(cb);
+          const prodK = varsToKey(mulVars(va, vb));
+          fila.set(prodK, (fila.get(prodK) || new Frac(0n, 1n)).add(prodC));
+          const sum = (total.get(prodK) || new Frac(0n, 1n)).add(prodC);
+          if (sum.isZero()) total.delete(prodK);
+          else total.set(prodK, sum);
+          aux.push(`${fmtTerm(ca, ka)} · (${fmtTerm(cb, kb)}) = <span class="text-rose-400">${fmtTerm(prodC, prodK)}</span>`);
+        }
+        filas.push({ by: fmtTerm(cb, kb), map: fila });
+      }
+
+      const allKeysSet = new Set([...total.keys()]);
+      filas.forEach(f => f.map.forEach((_, k) => allKeysSet.add(k)));
+      const cols = sortKeys(allKeysSet, mainVar);
+
+      const renderRow = (map, colorClass = '') => {
+        let first = true;
+        return cols.map(k => {
+          if (!map.has(k) || map.get(k).isZero()) return `<td class="px-3 py-1 text-center text-slate-600"></td>`;
+          const html = fmtTerm(map.get(k), k, !first);
+          first = false;
+          return `<td class="px-3 py-1 text-right whitespace-nowrap ${colorClass}">${html}</td>`;
+        }).join('');
+      };
+
+      const rowsHtml = filas.map((f, i) => `
+        <tr>
+          <td class="pr-4 text-xs text-slate-400 whitespace-nowrap">Fila ${i+1} (${f.by}):</td>
+          ${renderRow(f.map, 'text-rose-300')}
+        </tr>
+      `).join('');
+
+      document.getElementById('board').innerHTML = `
+        <div class="text-xs text-slate-300 mb-1">
+          Ordenado en forma descendente respecto a la letra principal <span class="text-amber-300 font-bold">${mainVar}</span>:
+        </div>
+        <table class="text-lg">
+          <tr>
+            <td class="pr-4 text-xs text-slate-400">Multiplicando:</td>
+            <td colspan="${cols.length}" class="text-right text-amber-300 font-bold pb-1">${fmtPolyInline(A, mainVar)}</td>
+          </tr>
+          <tr class="line-green">
+            <td class="pr-4 text-xs text-slate-400">Multiplicador:</td>
+            <td colspan="${cols.length}" class="text-right text-sky-300 font-bold pb-2">×  ${fmtPolyInline(B, mainVar)}</td>
+          </tr>
+          ${rowsHtml}
+          <tr class="border-t-2 border-emerald-400">
+            <td class="pr-4 text-xs text-emerald-300 font-bold pt-2">Producto total:</td>
+            ${renderRow(total, 'text-emerald-300 font-bold pt-2')}
+          </tr>
+        </table>
+        <div class="border-t border-slate-700 pt-3">
+          <div class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">Operaciones auxiliares (subproductos)</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-sm">
+            ${aux.map(a => `<div class="bg-slate-800/70 rounded px-2.5 py-1">${a}</div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+function renderDiv(strA, strB) {
+      const A0 = parsePoly(strA);
+      const D = parsePoly(strB);
+      if (D.size === 0) throw new Error("El divisor no puede ser cero.");
+      const mainVar = detectMainVar(A0, D);
+      let R = new Map(A0);
+
+      const dKeys = sortKeys(D.keys(), mainVar);
+      const dLeadKey = dKeys[0];
+      const dLeadVars = keyToVars(dLeadKey);
+      const dLeadCoef = D.get(dLeadKey);
+      const dDeg = dLeadVars[mainVar] || 0;
+
+      const cociente = new Map();
+      const pasos = [];
+      const allKeysSet = new Set([...A0.keys()]);
+      let guard = 0;
+
+      while (R.size > 0 && guard++ < 15) {
+        const rKeys = sortKeys(R.keys(), mainVar);
+        const rLeadKey = rKeys[0];
+        const rLeadVars = keyToVars(rLeadKey);
+        const rLeadCoef = R.get(rLeadKey);
+        const rDeg = rLeadVars[mainVar] || 0;
+        if (rDeg < dDeg) break;
+
+        const qCoef = rLeadCoef.div(dLeadCoef);
+        const qVars = divVars(rLeadVars, dLeadVars);
+        const qKey = varsToKey(qVars);
+
+        cociente.set(qKey, (cociente.get(qKey) || new Frac(0n, 1n)).add(qCoef));
+
+        const prod = new Map();
+        const opuesto = new Map();
+        for (const [dk, dc] of D.entries()) {
+          const pk = varsToKey(mulVars(keyToVars(dk), qVars));
+          const pc = dc.mul(qCoef);
+          prod.set(pk, (prod.get(pk) || new Frac(0n, 1n)).add(pc));
+          opuesto.set(pk, (opuesto.get(pk) || new Frac(0n, 1n)).add(pc.neg()));
+          allKeysSet.add(pk);
+        }
+
+        const nextR = new Map();
+        const allKeys = new Set([...R.keys(), ...opuesto.keys()]);
+        for (const k of allKeys) {
+          const s = (R.get(k) || new Frac(0n, 1n)).add(opuesto.get(k) || new Frac(0n, 1n));
+          if (!s.isZero()) {
+            nextR.set(k, s);
+            allKeysSet.add(k);
+          }
+        }
+
+        pasos.push({
+          idx: guard,
+          rLead: fmtTerm(rLeadCoef, rLeadKey),
+          dLead: fmtTerm(dLeadCoef, dLeadKey),
+          qTerm: fmtTerm(qCoef, qKey),
+          prodInline: fmtPolyInline(prod, mainVar),
+          opuestoInline: fmtPolyInline(opuesto, mainVar),
+          opuestoMap: opuesto,
+          restoMap: new Map(nextR),
+          restoDespues: nextR.size === 0 ? '0' : fmtPolyInline(nextR, mainVar)
+        });
+        R = nextR;
+      }
+
+      const cols = sortKeys(allKeysSet, mainVar);
+
+      const renderDivRow = (map, colorClass = '', showZero = false) => {
+        if (map.size === 0 && showZero) {
+          return `<td colspan="${cols.length}" class="px-2 py-0.5 text-right text-emerald-300 font-bold">0</td>`;
+        }
+        let first = true;
+        return cols.map(k => {
+          if (!map.has(k) || map.get(k).isZero()) {
+            return `<td class="px-2 py-0.5"></td>`;
+          }
+          const html = fmtTerm(map.get(k), k, !first);
+          first = false;
+          return `<td class="px-2 py-0.5 text-right whitespace-nowrap ${colorClass}">${html}</td>`;
+        }).join('');
+      };
+
+      const restoHtml = R.size === 0 ? '0' : fmtPolyInline(R, mainVar);
+      const qHtml = cociente.size === 0 ? '0' : fmtPolyInline(cociente, mainVar);
+
+      const bloquesPasos = pasos.map(p => `
+        <tr>${renderDivRow(p.opuestoMap, 'text-lime-300')}</tr>
+        <tr><td colspan="${cols.length}" class="py-0.5"><div class="line-white w-full"></div></td></tr>
+        <tr>${renderDivRow(p.restoMap, 'text-slate-100 pb-2', true)}</tr>
+      `).join('');
+
+      const calcHtml = pasos.map(p => `
+        <div class="bg-slate-800/70 rounded px-3 py-1.5 text-sm">
+          <span class="text-amber-300 font-bold">${p.idx}.° cociente:</span>
+          <span class="frac"><span class="num">${p.rLead}</span><span class="den">${p.dLead}</span></span>
+          = <b class="text-amber-300">${p.qTerm}</b>
+          <span class="text-slate-400 mx-2">|</span>
+          <span class="text-lime-300">(${p.qTerm})·(${fmtPolyInline(D, mainVar)}) = ${p.prodInline}</span>
+          <span class="text-slate-400 text-xs">→ cambiar signo: ${p.opuestoInline}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('board').innerHTML = `
+        <div class="text-xs text-slate-300 mb-2">
+          División ordenada respecto a la letra principal <span class="text-amber-300 font-bold">${mainVar}</span> (alineada por columnas de términos semejantes).
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start text-lg">
+          <div class="overflow-x-auto">
+            <table class="border-collapse">
+              <tr>${renderDivRow(A0, 'text-slate-100 font-bold pb-1')}</tr>
+              ${bloquesPasos}
+            </table>
+          </div>
+          <div>
+            <div class="galera text-sky-300 font-bold">${fmtPolyInline(D, mainVar)}</div>
+            <div class="text-amber-300 font-bold text-xl mt-2 pl-3">${qHtml}</div>
+            <div class="text-xs text-slate-400 mt-3 pl-3">Residuo final: <b class="text-emerald-300">${restoHtml}</b></div>
+          </div>
+        </div>
+        <div class="border-t border-slate-700 pt-3 space-y-2">
+          <div class="text-xs uppercase tracking-wider text-amber-300 font-bold">Cálculos realizados</div>
+          ${calcHtml}
+        </div>
+      `;
+    }
+
+    function actualizarLabels() {
+      const esMult = document.getElementById('modoSelect').value === 'multiplicacion';
+      document.getElementById('lblA').textContent = esMult ? 'Multiplicando (A):' : 'Dividendo (P):';
+      document.getElementById('lblB').textContent = esMult ? 'Multiplicador (B):' : 'Divisor (D):';
+    }
+
+    function resolver() {
+      actualizarLabels();
+      const modo = document.getElementById('modoSelect').value;
+      const a = document.getElementById('inputA').value;
+      const b = document.getElementById('inputB').value;
+      try {
+        if (modo === 'multiplicacion') renderMult(a, b);
+        else renderDiv(a, b);
+      } catch (e) {
+        document.getElementById('board').innerHTML = `<div class="text-rose-400 text-sm">Error: ${e.message}</div>`;
+      }
+    }
+
+    if (window.BALDOR_MD_INIT) {
+      if (window.BALDOR_MD_INIT.modo) document.getElementById('modoSelect').value = window.BALDOR_MD_INIT.modo;
+      if (window.BALDOR_MD_INIT.A) document.getElementById('inputA').value = window.BALDOR_MD_INIT.A;
+      if (window.BALDOR_MD_INIT.B) document.getElementById('inputB').value = window.BALDOR_MD_INIT.B;
+      if (window.BALDOR_MD_INIT.enunciado) document.getElementById('enunciado').value = window.BALDOR_MD_INIT.enunciado;
+    }
+
+    document.getElementById('modoSelect').addEventListener('change', resolver);
+    document.getElementById('btnResolver').addEventListener('click', resolver);
+    resolver();
+  </script>
+</body>
+</html>

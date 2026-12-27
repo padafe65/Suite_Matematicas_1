@@ -1,0 +1,100 @@
+[
+  {
+    "titulo": "1. [Mult · Nivel 1] Monomio × Monomio",
+    "enunciado": "Multiplicar 3x^2 por -5x^3.",
+    "tipo": "multiplicacion",
+    "A": "3x^2",
+    "B": "-5x^3"
+  },
+  {
+    "titulo": "2. [Mult · Nivel 2] Monomio × Binomio",
+    "enunciado": "Multiplicar 2x^2 - 4x por 3x.",
+    "tipo": "multiplicacion",
+    "A": "2x^2 - 4x",
+    "B": "3x"
+  },
+  {
+    "titulo": "3. [Mult · Nivel 3] Binomio × Binomio (con fracciones)",
+    "enunciado": "Multiplicar (1/2)x - (1/3) por (1/3)x + (1/2).",
+    "tipo": "multiplicacion",
+    "A": "1/2*x - 1/3",
+    "B": "1/3*x + 1/2"
+  },
+  {
+    "titulo": "4. [Mult · Nivel 4] Trinomio × Binomio (Baldor)",
+    "enunciado": "Multiplicar 3x^2 - 2x + 4 por 2x - 5.",
+    "tipo": "multiplicacion",
+    "A": "3x^2 - 2x + 4",
+    "B": "2x - 5"
+  },
+  {
+    "titulo": "5. [Mult · Nivel 4] Polinomio desordenado × Trinomio",
+    "enunciado": "Ordenar en sentido descendente y multiplicar (2x + x^3 - 3x^2 + 4) por (x^2 - 2x + 3).",
+    "tipo": "multiplicacion",
+    "A": "2x + x^3 - 3x^2 + 4",
+    "B": "x^2 - 2x + 3"
+  },
+  {
+    "titulo": "6. [Mult · Vida real] Área de un terreno rectangular",
+    "enunciado": "Un terreno rectangular mide (4x + 5) metros de largo y (2x - 3) metros de ancho. Halla el polinomio que representa su área.",
+    "tipo": "multiplicacion",
+    "A": "4x + 5",
+    "B": "2x - 3"
+  },
+  {
+    "titulo": "7. [Mult · Vida real] Ingreso por ventas",
+    "enunciado": "Una fábrica vende (3x + 20) camisetas a un precio de (2x + 15) miles de pesos cada una. Calcula el polinomio de ingreso total (cantidad × precio).",
+    "tipo": "multiplicacion",
+    "A": "3x + 20",
+    "B": "2x + 15"
+  },
+  {
+    "titulo": "8. [Div · Nivel 1] Monomio ÷ Monomio",
+    "enunciado": "Dividir 12x^5 entre 4x^2.",
+    "tipo": "division",
+    "A": "12x^5",
+    "B": "4x^2"
+  },
+  {
+    "titulo": "9. [Div · Nivel 2] Polinomio ÷ Monomio",
+    "enunciado": "Dividir 6x^4 - 9x^3 + 3x^2 entre 3x^2.",
+    "tipo": "division",
+    "A": "6x^4 - 9x^3 + 3x^2",
+    "B": "3x^2"
+  },
+  {
+    "titulo": "10. [Div · Nivel 3] Exacta (estilo tu imagen)",
+    "enunciado": "Dividir a^2 + 2a - 3 entre a + 3.",
+    "tipo": "division",
+    "A": "a^2 + 2a - 3",
+    "B": "a + 3"
+  },
+  {
+    "titulo": "11. [Div · Nivel 3] Polinomio cúbico con residuo",
+    "enunciado": "Dividir x^3 + 2x^2 - x + 5 entre x + 2.",
+    "tipo": "division",
+    "A": "x^3 + 2x^2 - x + 5",
+    "B": "x + 2"
+  },
+  {
+    "titulo": "12. [Div · Nivel 4] Diferencia de cubos exacta",
+    "enunciado": "Dividir x^3 - 8 entre x - 2.",
+    "tipo": "division",
+    "A": "x^3 - 8",
+    "B": "x - 2"
+  },
+  {
+    "titulo": "13. [Div · Vida real] Largo de un terreno dada su área",
+    "enunciado": "El área de un terreno rectangular es (6x^2 + 11x - 10) m² y su ancho es (2x + 5) m. Halla el polinomio que representa su largo (Área ÷ Ancho).",
+    "tipo": "division",
+    "A": "6x^2 + 11x - 10",
+    "B": "2x + 5"
+  },
+  {
+    "titulo": "14. [Div · Vida real] Velocidad promedio de un viaje",
+    "enunciado": "Un automóvil recorre una distancia de (x^2 + 7x + 12) km en un tiempo de (x + 3) horas. Calcula el polinomio de su velocidad promedio (Distancia ÷ Tiempo).",
+    "tipo": "division",
+    "A": "x^2 + 7x + 12",
+    "B": "x + 3"
+  }
+]

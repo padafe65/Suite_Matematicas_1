@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-3">
+  <div class="max-w-5xl mx-auto space-y-3">
+
+    <!-- Controles -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-slate-800">Demostración Geométrica · Productos Notables</h2>
+        <select id="casoSelect" class="text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
+          <option value="cuadrado_suma">Cuadrado de una suma: (a + b)²</option>
+          <option value="cuadrado_resta">Cuadrado de una resta: (a − b)²</option>
+          <option value="dif_cuadrados">Suma por diferencia: (a + b)(a − b)</option>
+          <option value="termino_comun">Término común: (x + a)(x + b)</option>
+          <option value="distintos">Coeficientes distintos: (mx + a)(nx + b)</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-xs font-bold text-blue-700 flex justify-between">
+            <span id="lblA">Valor de a</span>
+            <span id="valA" class="font-mono">6</span>
+          </label>
+          <input id="sliderA" type="range" min="3" max="10" step="1" value="6" class="w-full accent-blue-600" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-amber-700 flex justify-between">
+            <span id="lblB">Valor de b</span>
+            <span id="valB" class="font-mono">2</span>
+          </label>
+          <input id="sliderB" type="range" min="1" max="5" step="1" value="2" class="w-full accent-amber-500" />
+        </div>
+      </div>
+
+      <!-- Sliders extra solo para coeficientes distintos (m y n) -->
+      <div id="extraSliders" class="grid grid-cols-1 md:grid-cols-2 gap-4 hidden pt-1 border-t border-slate-100">
+        <div>
+          <label class="text-xs font-bold text-violet-700 flex justify-between">
+            <span>Coeficiente m (en mx)</span>
+            <span id="valM" class="font-mono">2</span>
+          </label>
+          <input id="sliderM" type="range" min="1" max="5" step="1" value="2" class="w-full accent-violet-600" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-emerald-700 flex justify-between">
+            <span>Coeficiente n (en nx)</span>
+            <span id="valN" class="font-mono">1</span>
+          </label>
+          <input id="sliderN" type="range" min="1" max="5" step="1" value="1" class="w-full accent-emerald-600" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Lienzo + Explicación -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col items-center justify-center">
+        <svg id="canvas" viewBox="0 0 380 380" class="w-full max-w-[340px] h-auto"></svg>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-center space-y-3">
+        <div id="formulaTitle" class="text-xs font-bold uppercase tracking-wider text-slate-500"></div>
+        <div id="formulaBig" class="text-xl font-bold font-mono text-slate-900 bg-slate-50 border border-slate-200 rounded-xl p-3 text-center"></div>
+        <div id="breakdown" class="space-y-2 text-sm"></div>
+        <div id="numericCheck" class="text-xs font-mono bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg p-3"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const svg = document.getElementById('canvas');
+    const NS = 'http://www.w3.org/2000/svg';
+
+    function el(tag, attrs, text) {
+      const node = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function drawRect(x, y, w, h, fill, stroke, labelLines, textColor = '#0f172a', dashed = false) {
+      const attrs = { x, y, width: w, height: h, fill, stroke, 'stroke-width': 2, rx: 4 };
+      if (dashed) attrs['stroke-dasharray'] = '6,4';
+      svg.appendChild(el('rect', attrs));
+
+      const lines = Array.isArray(labelLines) ? labelLines : (labelLines ? [labelLines] : []);
+      if (w > 26 && h > 22 && lines.length > 0) {
+        const fontSize = Math.min(15, Math.max(9, Math.min(w / 5.2, h / (lines.length * 1.45))));
+        const t = el('text', {
+          x: x + w / 2,
+          y: y + h / 2 - ((lines.length - 1) * fontSize * 0.55),
+          'text-anchor': 'middle',
+          'dominant-baseline': 'middle',
+          'font-size': fontSize,
+          'font-weight': 'bold',
+          fill: textColor,
+          'font-family': 'monospace'
+        });
+        lines.forEach((ln, idx) => {
+          const ts = el('tspan', { x: x + w / 2, dy: idx === 0 ? 0 : fontSize * 1.25 }, ln);
+          t.appendChild(ts);
+        });
+        svg.appendChild(t);
+      }
+    }
+
+    function drawBracket(x1, y1, x2, y2, label, color, offset = -28) {
+      const isHoriz = Math.abs(y1 - y2) < 1;
+      if (isHoriz) {
+        const y = y1 + offset;
+        svg.appendChild(el('line', { x1, y1: y, x2, y2: y, stroke: color, 'stroke-width': 1.8, 'stroke-dasharray': '4,3' }));
+        svg.appendChild(el('line', { x1, y1: y - 4, x2: x1, y2: y + 4, stroke: color, 'stroke-width': 1.8 }));
+        svg.appendChild(el('line', { x1: x2, y1: y - 4, x2: x2, y2: y + 4, stroke: color, 'stroke-width': 1.8 }));
+        svg.appendChild(el('text', { x: (x1 + x2) / 2, y: y - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: color }, label));
+      } else {
+        const x = x1 + offset;
+        svg.appendChild(el('line', { x1: x, y1, x2: x, y2, stroke: color, 'stroke-width': 1.8, 'stroke-dasharray': '4,3' }));
+        svg.appendChild(el('line', { x1: x - 4, y1, x2: x + 4, y2: y1, stroke: color, 'stroke-width': 1.8 }));
+        svg.appendChild(el('line', { x1: x - 4, y1: y2, x2: x + 4, y2: y2, stroke: color, 'stroke-width': 1.8 }));
+        svg.appendChild(el('text', { x: x - 8, y: (y1 + y2) / 2 + 4, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 'bold', fill: color }, label));
+      }
+    }
+
+    function render() {
+      const caso = document.getElementById('casoSelect').value;
+      document.getElementById('extraSliders').classList.toggle('hidden', caso !== 'distintos');
+
+      let a = parseInt(document.getElementById('sliderA').value, 10);
+      let b = parseInt(document.getElementById('sliderB').value, 10);
+      const m = parseInt(document.getElementById('sliderM').value, 10);
+      const n = parseInt(document.getElementById('sliderN').value, 10);
+
+      if ((caso === 'cuadrado_resta' || caso === 'dif_cuadrados') && b >= a) {
+        b = a - 1;
+        document.getElementById('sliderB').value = b;
+      }
+
+      document.getElementById('valA').textContent = a;
+      document.getElementById('valB').textContent = b;
+      document.getElementById('valM').textContent = m;
+      document.getElementById('valN').textContent = n;
+      svg.innerHTML = '';
+
+      const ox = 58, oy = 56, maxSize = 250;
+
+      if (caso === 'cuadrado_suma') {
+        const scale = maxSize / (a + b);
+        const A = a * scale, B = b * scale;
+
+        drawRect(ox, oy, A, A, '#dbeafe', '#2563eb', [`a² = ${a*a}`], '#1e3a8a');
+        drawRect(ox + A, oy, B, A, '#fef3c7', '#d97706', [`ab = ${a*b}`], '#78350f');
+        drawRect(ox, oy + A, A, B, '#fef3c7', '#d97706', [`ab = ${a*b}`], '#78350f');
+        drawRect(ox + A, oy + A, B, B, '#dcfce7', '#16a34a', [`b² = ${b*b}`], '#14532d');
+
+        drawBracket(ox, oy, ox + A + B, oy, `lado total = a + b = ${a+b}`, '#334155', -26);
+        svg.appendChild(el('text', { x: ox + A/2, y: oy - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: '#1d4ed8' }, `a=${a}`));
+        svg.appendChild(el('text', { x: ox + A + B/2, y: oy - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: '#b45309' }, `b=${b}`));
+
+        const total = (a + b) ** 2;
+        document.getElementById('formulaTitle').textContent = 'Cuadrado de una suma';
+        document.getElementById('formulaBig').textContent = '(a + b)² = a² + 2ab + b²';
+        document.getElementById('breakdown').innerHTML = `
+          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-blue-200 border border-blue-600"></span> Cuadrado grande: <b>a² = ${a*a}</b></div>
+          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-amber-200 border border-amber-600"></span> Dos rectángulos: <b>2ab = ${2*a*b}</b></div>
+          <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-emerald-200 border border-emerald-600"></span> Cuadrado pequeño: <b>b² = ${b*b}</b></div>
+        `;
+        document.getElementById('numericCheck').textContent = `Verificación: (${a}+${b})² = ${total}  |  ${a*a} + ${2*a*b} + ${b*b} = ${total}`;
+      }
+
+      else if (caso === 'cuadrado_resta') {
+        const scale = maxSize / a;
+        const A = a * scale, B = b * scale, R = (a - b) * scale;
+
+        drawRect(ox, oy, A, A, 'none', '#475569', '', '#475569', true);
+        drawBracket(ox, oy, ox + A, oy, `Cuadrado inicial: a = ${a}`, '#475569', -26);
+        drawBracket(ox, oy, ox, oy + A, `a = ${a}`, '#475569', -12);
+
+        drawRect(ox, oy, R, R, '#dbeafe', '#2563eb', [`(a−b)² = ${(a-b)**2}`], '#1e3a8a');
+        drawRect(ox + R, oy, B, R, '#fee2e2', '#dc2626', [`b(a−b)`, `${b*(a-b)}`], '#7f1d1d', true);
+        drawRect(ox, oy + R, R, B, '#fee2e2', '#dc2626', [`b(a−b) = ${b*(a-b)}`], '#7f1d1d', true);
+        drawRect(ox + R, oy + R, B, B, '#dcfce7', '#16a34a', [`+b²`, `${b*b}`], '#14532d');
+
+        svg.appendChild(el('text', { x: ox + R/2, y: oy - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: '#1d4ed8' }, `a−b=${a-b}`));
+        svg.appendChild(el('text', { x: ox + R + B/2, y: oy - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: '#dc2626' }, `b=${b}`));
+
+        const total = (a - b) ** 2;
+        document.getElementById('formulaTitle').textContent = 'Cuadrado de una resta (con contorno original)';
+        document.getElementById('formulaBig').textContent = '(a − b)² = a² − 2ab + b²';
+        document.getElementById('breakdown').innerHTML = `
+          <div>La línea punteada muestra el <b>cuadrado original a² = ${a*a}</b>.</div>
+          <div>Le quitamos dos franjas punteadas rojas <b>2ab = ${2*a*b}</b>.</div>
+          <div>Como la esquina verde <b>b² = ${b*b}</b> se restó dos veces, la devolvemos sumando <b>+ b²</b>.</div>
+        `;
+        document.getElementById('numericCheck').textContent = `Verificación: (${a}−${b})² = ${total}  |  ${a*a} − ${2*a*b} + ${b*b} = ${total}`;
+      }
+
+      else if (caso === 'dif_cuadrados') {
+        const scale = maxSize / (a + b);
+        const A = a * scale, B = b * scale, R = (a - b) * scale;
+        const areaPieza = b * (a - b);
+
+        drawRect(ox, oy, A, A, 'none', '#475569', '', '#475569', true);
+        drawBracket(ox, oy, ox, oy + A, `a = ${a}`, '#475569', -12);
+
+        drawRect(ox, oy, A, R, '#dbeafe', '#2563eb', [`a(a−b)`, `${a}×${a-b} = ${a*(a-b)}`], '#1e3a8a');
+        drawRect(ox + A, oy, B, R, '#fef3c7', '#d97706', [`b(a−b)`, `${b}×${a-b} = ${areaPieza}`], '#78350f');
+        drawRect(ox, oy + R, A - B, B, '#fee2e2', '#dc2626', [`b(a−b) = ${areaPieza}`, `↗ pasa arriba`], '#991b1b', true);
+        drawRect(ox + A - B, oy + R, B, B, '#e2e8f0', '#64748b', [`−b²`, `−${b*b}`], '#475569', true);
+
+        drawBracket(ox, oy, ox + A + B, oy, `base final = a + b = ${a+b}`, '#334155', -26);
+        svg.appendChild(el('text', { x: ox + A/2, y: oy - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: '#1d4ed8' }, `a=${a}`));
+        svg.appendChild(el('text', { x: ox + A + B/2, y: oy - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 'bold', fill: '#b45309' }, `b=${b}`));
+        svg.appendChild(el('text', { x: ox + (A - B)/2, y: oy + R + B + 16, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 'bold', fill: '#dc2626' }, `a−b = ${a-b}`));
+
+        const total = (a + b) * (a - b);
+        document.getElementById('formulaTitle').textContent = 'Suma por diferencia (reacomodo de área)';
+        document.getElementById('formulaBig').textContent = '(a + b)(a − b) = a² − b²';
+        document.getElementById('breakdown').innerHTML = `
+          <div>Al cuadrado punteado <b>a² = ${a*a}</b> le quitamos la esquina gris <b>b² = ${b*b}</b>.</div>
+          <div>La tira roja inferior de área <b>b(a−b) = ${b}×${a-b} = ${areaPieza}</b> se gira y se pega a la derecha (amarilla), formando el rectángulo <b>(a+b)(a−b)</b>.</div>
+        `;
+        document.getElementById('numericCheck').textContent = `Verificación: (${a}+${b})(${a}−${b}) = ${total}  |  ${a*a} − ${b*b} = ${total}`;
+      }
+
+      else if (caso === 'termino_comun') {
+        const x = 5;
+        const scale = maxSize / (x + Math.max(a, b));
+        const X = x * scale, A = a * scale, B = b * scale;
+
+        drawRect(ox, oy, X, X, '#dbeafe', '#2563eb', [`x²`], '#1e3a8a');
+        drawRect(ox + X, oy, A * 0.7, X, '#fef3c7', '#d97706', [`${a}x`], '#78350f');
+        drawRect(ox, oy + X, X, B * 0.7, '#fde68a', '#b45309', [`${b}x`], '#78350f');
+        drawRect(ox + X, oy + X, A * 0.7, B * 0.7, '#dcfce7', '#16a34a', [`${a*b}`], '#14532d');
+
+        svg.appendChild(el('text', { x: ox + X/2, y: oy - 8, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 'bold', fill: '#1d4ed8' }, `x`));
+        svg.appendChild(el('text', { x: ox + X + (A*0.7)/2, y: oy - 8, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 'bold', fill: '#b45309' }, `+${a}`));
+        svg.appendChild(el('text', { x: ox - 12, y: oy + X/2 + 4, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 'bold', fill: '#1d4ed8' }, `x`));
+        svg.appendChild(el('text', { x: ox - 12, y: oy + X + (B*0.7)/2 + 4, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 'bold', fill: '#b45309' }, `+${b}`));
+
+        document.getElementById('formulaTitle').textContent = 'Producto con término común';
+        document.getElementById('formulaBig').textContent = `(x + ${a})(x + ${b}) = x² + ${a+b}x + ${a*b}`;
+        document.getElementById('breakdown').innerHTML = `
+          <div>1. Primer término al cuadrado: <b>x · x = x²</b></div>
+          <div>2. Suma de independientes por x: <b>(${a} + ${b})x = ${a+b}x</b></div>
+          <div>3. Producto de independientes: <b>${a} · ${b} = ${a*b}</b></div>
+        `;
+        document.getElementById('numericCheck').textContent = `Aplica igual si el primer término es 3x²: (3x² + ${a})(3x² + ${b}) = 9x⁴ + ${3*(a+b)}x² + ${a*b}`;
+      }
+
+      else {
+        const w1 = 70 + m * 22;
+        const w2 = 45 + a * 7;
+        const h1 = 60 + n * 20;
+        const h2 = 45 + b * 10;
+        const totalW = w1 + w2, totalH = h1 + h2;
+        const sc = Math.min(1, maxSize / Math.max(totalW, totalH));
+        const W1 = w1 * sc, W2 = w2 * sc, H1 = h1 * sc, H2 = h2 * sc;
+
+        const mTxt = m === 1 ? 'x' : `${m}x`;
+        const nTxt = n === 1 ? 'x' : `${n}x`;
+        const mn = m * n;
+        const ma = n * a;
+        const mb = m * b;
+        const mid = ma + mb;
+
+        drawRect(ox, oy, W1, H1, '#dbeafe', '#2563eb', [`${mn === 1 ? '' : mn}x²`], '#1e3a8a');
+        drawRect(ox + W1, oy, W2, H1, '#fef3c7', '#d97706', [`${ma}x`], '#78350f');
+        drawRect(ox, oy + H1, W1, H2, '#fde68a', '#b45309', [`${mb}x`], '#78350f');
+        drawRect(ox + W1, oy + H1, W2, H2, '#dcfce7', '#16a34a', [`${a*b}`], '#14532d');
+
+        svg.appendChild(el('text', { x: ox + W1/2, y: oy - 8, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 'bold', fill: '#6d28d9' }, mTxt));
+        svg.appendChild(el('text', { x: ox + W1 + W2/2, y: oy - 8, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 'bold', fill: '#b45309' }, `+${a}`));
+        svg.appendChild(el('text', { x: ox - 12, y: oy + H1/2 + 4, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 'bold', fill: '#047857' }, nTxt));
+        svg.appendChild(el('text', { x: ox - 12, y: oy + H1 + H2/2 + 4, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 'bold', fill: '#b45309' }, `+${b}`));
+
+        document.getElementById('formulaTitle').textContent = 'Binomios con coeficientes distintos';
+        document.getElementById('formulaBig').textContent = `(${mTxt} + ${a})(${nTxt} + ${b}) = ${mn === 1 ? '' : mn}x² + ${mid}x + ${a*b}`;
+        document.getElementById('breakdown').innerHTML = `
+          <div>1. Primeros: <b>${mTxt} · ${nTxt} = ${mn === 1 ? '' : mn}x²</b></div>
+          <div>2. Medios y extremos: <b>(${a}·${nTxt}) + (${mTxt}·${b}) = ${ma}x + ${mb}x = ${mid}x</b></div>
+          <div>3. Últimos: <b>${a} · ${b} = ${a*b}</b></div>
+        `;
+        document.getElementById('numericCheck').textContent = `Ahora puedes mover los 4 deslizadores (a, b, m y n) para ver cómo cambian las áreas.`;
+      }
+    }
+
+    if (window.PN_INIT && window.PN_INIT.caso) {
+      document.getElementById('casoSelect').value = window.PN_INIT.caso;
+    }
+
+    document.getElementById('casoSelect').addEventListener('change', render);
+    document.getElementById('sliderA').addEventListener('input', render);
+    document.getElementById('sliderB').addEventListener('input', render);
+    document.getElementById('sliderM').addEventListener('input', render);
+    document.getElementById('sliderN').addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>

@@ -132,9 +132,31 @@
       return out;
     }
 
-    // Reduce UNA sola operación binaria sin entrar en bucle con fracciones ya irreducibles
+// Reduce UNA sola operación binaria priorizando fracciones homogéneas
     function oneFlatStep(flat) {
       const s = flat.trim();
+
+      // 0) Prioridad pedagógica: suma o resta de fracciones HOMOGÉNEAS (mismo denominador)
+      const reHomo = /(-?\d+\/(\d+))\s*([+-])\s*(\d+\/\2)(?!\d)/;
+      const mH = s.match(reHomo);
+      if (mH) {
+        const a = parseFrac(mH[1]);
+        const op = mH[3];
+        const b = parseFrac(mH[4]);
+        const rawN = op === '+' ? a.n + b.n : a.n - b.n;
+        const den = a.d;
+        const res = new Frac(rawN, den);
+        const g = gcd(rawN, den);
+        let note = `${mH[1]} ${op} ${mH[4]} = (${a.n} ${op} ${b.n})/${den} = ${rawN}/${den}`;
+        if (g > 1n && den !== 1n) {
+          note += ` → simplificando entre ${g}: ${res.toString()}`;
+        }
+        return {
+          desc: op === '+' ? 'Suma de fracciones homogéneas (mismo denominador):' : 'Resta de fracciones homogéneas (mismo denominador):',
+          calc: note,
+          next: s.slice(0, mH.index) + res.toString() + s.slice(mH.index + mH[0].length)
+        };
+      }
 
       // 1) Multiplicación o división (con espacios alrededor o cuando es simplificable)
       const reMulDiv = /(-?\d+(?:\/\d+)?)\s*([*/])\s*(-?\d+(?:\/\d+)?)/g;
@@ -144,11 +166,10 @@
         const op = mMD[2];
         const aStr = mMD[1];
         const bStr = mMD[3];
-        // Si es una fracción simple a/b (sin espacios ni otras fracciones), solo simplificar si se puede
         const isSimpleFrac = op === '/' && !aStr.includes('/') && !bStr.includes('/') && !/\s/.test(raw);
         if (isSimpleFrac) {
           const n = BigInt(aStr), d = BigInt(bStr);
-          if (gcd(n, d) === 1n && d > 0n) continue; // ya está irreducible, no hacer nada
+          if (gcd(n, d) === 1n && d > 0n) continue;
         }
         const a = parseFrac(aStr);
         const b = parseFrac(bStr);
@@ -168,7 +189,7 @@
         };
       }
 
-      // 2) Suma o resta (de izquierda a derecha)
+      // 2) Suma o resta general (heterogéneas o enteros)
       const reAddSub = /(-?\d+(?:\/\d+)?)\s*([+-])\s*(\d+(?:\/\d+)?)/;
       const mAS = s.match(reAddSub);
       if (mAS) {
@@ -191,7 +212,6 @@
       }
       return null;
     }
-
     let steps = [];
     let current = 0;
 

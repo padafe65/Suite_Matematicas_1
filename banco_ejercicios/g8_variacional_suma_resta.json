@@ -1,0 +1,110 @@
+[
+  {
+    "titulo": "1. Resta combinada (Recuperación La Chucua · Punto 5)",
+    "enunciado": "Restar la suma de x^3 - 5x^2 + 4x, 6x^2 - 6x + 3 y 8x^2 + 8x - 3 de 2x^3 - 16x^2 + 5x + 12.",
+    "op": "d_menos_abc",
+    "A": "x^3 - 5x^2 + 4x",
+    "B": "6x^2 - 6x + 3",
+    "C": "8x^2 + 8x - 3",
+    "D": "2x^3 - 16x^2 + 5x + 12"
+  },
+  {
+    "titulo": "2. Suma de tres polinomios (Práctica Baldor)",
+    "enunciado": "Hallar la suma de los polinomios: A = 3x^3 - 4x^2 + 2x - 5, B = -x^3 + 7x^2 - 6x + 1 y C = 2x^3 - 3x^2 + 4x + 8.",
+    "op": "suma",
+    "A": "3x^3 - 4x^2 + 2x - 5",
+    "B": "-x^3 + 7x^2 - 6x + 1",
+    "C": "2x^3 - 3x^2 + 4x + 8",
+    "D": "0"
+  },
+  {
+    "titulo": "3. De A restar B (Práctica Baldor)",
+    "enunciado": "De 5x^3 - 3x^2 + 8x - 10 restar 2x^3 + 4x^2 - 5x - 3.",
+    "op": "resta",
+    "A": "5x^3 - 3x^2 + 8x - 10",
+    "B": "2x^3 + 4x^2 - 5x - 3",
+    "C": "0",
+    "D": "0"
+  },
+  {
+    "titulo": "4. De la suma (A + B) restar la diferencia (C - D)",
+    "enunciado": "De la suma de (4x^2 - 5x + 2) y (3x^2 + 2x - 7), restar la diferencia entre (6x^2 - x + 4) y (2x^2 + 3x - 5).",
+    "op": "ab_menos_cd",
+    "A": "4x^2 - 5x + 2",
+    "B": "3x^2 + 2x - 7",
+    "C": "6x^2 - x + 4",
+    "D": "2x^2 + 3x - 5"
+  },
+  {
+    "titulo": "5. Perímetro del trapecio (Evaluación 8.º · Punto 6)",
+    "enunciado": "Hallar el perímetro sumando los cuatro lados del trapecio (en una variable x): a = 10x^2 - 8x + 20, b = 19x^2 - 4x - 11, c = 10x^2 + 15x - 19, d = x^2 + 13x - 5.",
+    "op": "suma",
+    "A": "10x^2 - 8x + 20",
+    "B": "19x^2 - 4x - 11",
+    "C": "10x^2 + 15x - 19",
+    "D": "x^2 + 13x - 5"
+  },
+  {
+    "titulo": "6. [Vida real] Ganancia neta de una tienda",
+    "enunciado": "Una tienda modela sus ingresos mensuales con A = 5x^2 + 120x + 800 y sus costos totales (arriendo, servicios y mercancía) con B = 2x^2 + 75x + 350. Halla el polinomio que representa la ganancia neta (Ingresos − Costos).",
+    "op": "resta",
+    "A": "5x^2 + 120x + 800",
+    "B": "2x^2 + 75x + 350",
+    "C": "0",
+    "D": "0"
+  },
+  {
+    "titulo": "7. [Vida real] Cerca para un terreno rectangular",
+    "enunciado": "Se desea cercar una finca rectangular cuyos lados miden (4x + 6) metros de largo y (2x + 3) metros de ancho. Suma los cuatro lados (largo + ancho + largo + ancho) para hallar la cantidad total de alambre necesaria.",
+    "op": "suma",
+    "A": "4x + 6",
+    "B": "2x + 3",
+    "C": "4x + 6",
+    "D": "2x + 3"
+  },
+  {
+    "titulo": "8. [Vida real] Inventario de una bodega",
+    "enunciado": "Una bodega inicia la semana con A = 6x^2 + 40x + 150 cajas. El lunes recibe un pedido de B = 3x^2 + 25x + 80 cajas y el miércoles despacha C = 4x^2 + 30x + 90 cajas. ¿Cuál es el polinomio que representa el inventario final?",
+    "op": "suma",
+    "A": "6x^2 + 40x + 150",
+    "B": "3x^2 + 25x + 80",
+    "C": "-4x^2 - 30x - 90",
+    "D": "0"
+  },
+  {
+    "titulo": "9. [Vida real] Presupuesto restante de una obra",
+    "enunciado": "Una alcaldía tiene un presupuesto total D = 10x^2 + 200x + 5000. Gasta en materiales A = 3x^2 + 60x + 1200, en mano de obra B = 4x^2 + 80x + 1500 y en transporte C = x^2 + 25x + 400. Calcula cuánto presupuesto queda disponible (D − (A + B + C)).",
+    "op": "d_menos_abc",
+    "A": "3x^2 + 60x + 1200",
+    "B": "4x^2 + 80x + 1500",
+    "C": "x^2 + 25x + 400",
+    "D": "10x^2 + 200x + 5000"
+  },
+  {
+    "titulo": "10. [Vida real] Ventas de tres sucursales",
+    "enunciado": "Una panadería tiene tres sedes cuyas ventas semanales (en miles de pesos) son: Norte A = 2x^2 + 15x + 120, Centro B = 3x^2 + 22x + 200 y Sur C = x^2 + 18x + 95. Halla el polinomio de ventas totales de la empresa.",
+    "op": "suma",
+    "A": "2x^2 + 15x + 120",
+    "B": "3x^2 + 22x + 200",
+    "C": "x^2 + 18x + 95",
+    "D": "0"
+  },
+  {
+    "titulo": "11. [Vida real] Distancia faltante en un viaje",
+    "enunciado": "Para un viaje de Bogotá a una ciudad costera, la distancia total es A = 8x^2 + 50x + 300 kilómetros. Si el primer día se recorren B = 3x^2 + 20x + 110 kilómetros, ¿qué polinomio representa la distancia que falta por recorrer?",
+    "op": "resta",
+    "A": "8x^2 + 50x + 300",
+    "B": "3x^2 + 20x + 110",
+    "C": "0",
+    "D": "0"
+  },
+  {
+    "titulo": "12. [Vida real] Saldo neto entre dos periodos",
+    "enunciado": "Un taller tuvo ingresos en enero A = 4x^2 + 30x + 200 y febrero B = 5x^2 + 40x + 250. Sus gastos totales fueron C = 6x^2 + 25x + 180 menos un descuento en servicios D = x^2 + 5x + 30. Calcula el saldo neto (A + B) − (C − D).",
+    "op": "ab_menos_cd",
+    "A": "4x^2 + 30x + 200",
+    "B": "5x^2 + 40x + 250",
+    "C": "6x^2 + 25x + 180",
+    "D": "x^2 + 5x + 30"
+  }
+]
