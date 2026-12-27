@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .lvl-paren { background: #dbeafe; color: #1e40af; padding: 1px 4px; border-radius: 5px; font-weight: 700; }
+    .lvl-brack { background: #fef3c7; color: #92400e; padding: 1px 4px; border-radius: 5px; font-weight: 700; }
+    .lvl-brace { background: #ede9fe; color: #5b21b6; padding: 1px 4px; border-radius: 5px; font-weight: 700; }
+    .active-sub { background: #fee2e2; color: #991b1b; border: 1.5px solid #ef4444; padding: 2px 6px; border-radius: 6px; font-weight: 800; display: inline-flex; align-items: center; gap: 3px; }
+    /* Fracción vertical con línea horizontal */
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      line-height: 1.05;
+      font-size: 0.9em;
+    }
+    .frac .num {
+      border-bottom: 1.8px solid currentColor;
+      padding: 0 4px 1px 4px;
+      font-weight: 700;
+    }
+    .frac .den {
+      padding: 1px 4px 0 4px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-3">
+  <div class="max-w-5xl mx-auto space-y-3">
+
+    <!-- Panel de entrada -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-slate-800">Visualizador Paso a Paso · Jerarquía de Operaciones</h2>
+        <div class="flex gap-2 text-[11px] font-bold">
+          <span class="lvl-paren">1.° ( ) Paréntesis</span>
+          <span class="lvl-brack">2.° [ ] Corchetes</span>
+          <span class="lvl-brace">3.° { } Llaves</span>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-bold text-slate-600">Enunciado del ejercicio (editable):</label>
+        <input id="enunciado" type="text" placeholder="Escribe o pega el enunciado..."
+               class="w-full mt-1 text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50" />
+      </div>
+
+      <div class="flex flex-wrap gap-2 items-end">
+        <div class="flex-1 min-w-[260px]">
+          <label class="text-xs font-bold text-slate-600">Polinomio aritmético (usa `( )`, `[ ]`, `{ }` y `/` para fracciones):</label>
+          <input id="exprInput" type="text" value="(-15/5) / {13/6 + [16/5 - ((2/7) / (4/5))] + 7}"
+                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+        <button id="btnCargar" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg">
+          Cargar / Reiniciar
+        </button>
+      </div>
+    </div>
+
+    <!-- Tarjeta de paso actual -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span id="stepBadge" class="bg-slate-900 text-white text-xs font-bold px-3 py-1 rounded-full">Paso 0 / 0</span>
+        <div class="flex gap-2">
+          <button id="btnPrev" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-lg disabled:opacity-40">← Anterior</button>
+          <button id="btnNext" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg disabled:opacity-40">Siguiente paso →</button>
+        </div>
+      </div>
+
+      <div id="stepDesc" class="text-sm font-semibold text-slate-700"></div>
+
+      <div id="stepFormula" class="font-mono text-lg md:text-xl bg-slate-50 border border-slate-200 rounded-xl p-5 text-center overflow-x-auto leading-loose">
+      </div>
+
+      <div id="stepCalc" class="text-sm font-mono text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 hidden flex items-center gap-1 flex-wrap"></div>
+    </div>
+
+    <!-- Historial de pasos -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+      <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Recorrido completo</h3>
+      <div id="historyBox" class="space-y-2 font-mono text-xs text-slate-700"></div>
+    </div>
+
+  </div>
+
+  <script>
+    function gcd(a, b) {
+      a = a < 0n ? -a : a; b = b < 0n ? -b : b;
+      while (b !== 0n) { const t = a % b; a = b; b = t; }
+      return a || 1n;
+    }
+    class Frac {
+      constructor(n, d = 1n) {
+        if (d === 0n) throw new Error("División por cero");
+        if (d < 0n) { n = -n; d = -d; }
+        const g = gcd(n, d);
+        this.n = n / g; this.d = d / g;
+      }
+      toString() {
+        return this.d === 1n ? `${this.n}` : `${this.n}/${this.d}`;
+      }
+      add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
+      sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
+      mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
+      div(o) { return new Frac(this.n * o.d, this.d * o.n); }
+    }
+
+    function parseFrac(s) {
+      const m = s.trim().match(/^(-?\d+)(?:\/(-?\d+))?$/);
+      if (!m) return null;
+      return new Frac(BigInt(m[1]), m[2] ? BigInt(m[2]) : 1n);
+    }
+
+    // Convierte fracciones a/b en HTML vertical con línea horizontal
+    function renderMathHtml(str) {
+      let out = str
+        .replace(/(-?\d+)\/(\d+)/g, '<span class="frac"><span class="num">$1</span><span class="den">$2</span></span>')
+        .replace(/\*/g, ' × ')
+        .replace(/\s\/\s/g, ' ÷ ')
+        .replace(/\(/g, '<span class="lvl-paren">(</span>')
+        .replace(/\)/g, '<span class="lvl-paren">)</span>')
+        .replace(/\[/g, '<span class="lvl-brack">[</span>')
+        .replace(/\]/g, '<span class="lvl-brack">]</span>')
+        .replace(/\{/g, '<span class="lvl-brace">{</span>')
+        .replace(/\}/g, '<span class="lvl-brace">}</span>');
+      return out;
+    }
+
+    // Reduce UNA sola operación binaria sin entrar en bucle con fracciones ya irreducibles
+    function oneFlatStep(flat) {
+      const s = flat.trim();
+
+      // 1) Multiplicación o división (con espacios alrededor o cuando es simplificable)
+      const reMulDiv = /(-?\d+(?:\/\d+)?)\s*([*/])\s*(-?\d+(?:\/\d+)?)/g;
+      let mMD;
+      while ((mMD = reMulDiv.exec(s)) !== null) {
+        const raw = mMD[0];
+        const op = mMD[2];
+        const aStr = mMD[1];
+        const bStr = mMD[3];
+        // Si es una fracción simple a/b (sin espacios ni otras fracciones), solo simplificar si se puede
+        const isSimpleFrac = op === '/' && !aStr.includes('/') && !bStr.includes('/') && !/\s/.test(raw);
+        if (isSimpleFrac) {
+          const n = BigInt(aStr), d = BigInt(bStr);
+          if (gcd(n, d) === 1n && d > 0n) continue; // ya está irreducible, no hacer nada
+        }
+        const a = parseFrac(aStr);
+        const b = parseFrac(bStr);
+        const res = op === '*' ? a.mul(b) : a.div(b);
+        if (res.toString() === raw.trim()) continue;
+        const rawN = op === '*' ? a.n * b.n : a.n * b.d;
+        const rawD = op === '*' ? a.d * b.d : a.d * b.n;
+        const rawG = gcd(rawN, rawD);
+        let note = `${raw} = ${res.toString()}`;
+        if (op === '/' && rawG > 1n && rawD !== 1n) {
+          note = `${raw} = ${rawN}/${rawD} → simplificando entre ${rawG}: ${res.toString()}`;
+        }
+        return {
+          desc: op === '*' ? 'Multiplicación (jerarquía):' : 'División / simplificación de fracción:',
+          calc: note,
+          next: s.slice(0, mMD.index) + res.toString() + s.slice(mMD.index + raw.length)
+        };
+      }
+
+      // 2) Suma o resta (de izquierda a derecha)
+      const reAddSub = /(-?\d+(?:\/\d+)?)\s*([+-])\s*(\d+(?:\/\d+)?)/;
+      const mAS = s.match(reAddSub);
+      if (mAS) {
+        const a = parseFrac(mAS[1]);
+        const op = mAS[2];
+        const b = parseFrac(mAS[3]);
+        const res = op === '+' ? a.add(b) : a.sub(b);
+        let note = `${mAS[0]} = ${res.toString()}`;
+        if (a.d !== b.d) {
+          const comD = a.d * b.d;
+          const n1 = a.n * b.d;
+          const n2 = b.n * a.d;
+          note = `${mAS[0]} = (${n1} ${op} ${n2})/${comD} = ${res.toString()}`;
+        }
+        return {
+          desc: op === '+' ? 'Suma de términos / fracciones:' : 'Resta de términos / fracciones:',
+          calc: note,
+          next: s.slice(0, mAS.index) + res.toString() + s.slice(mAS.index + mAS[0].length)
+        };
+      }
+      return null;
+    }
+
+    let steps = [];
+    let current = 0;
+
+    function buildSteps(raw) {
+      const out = [];
+      let expr = raw.trim().replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/');
+      out.push({ expr, desc: 'Expresión inicial. Identifica los signos de agrupación más internos.', calc: '', highlight: null });
+
+      const reInner = /(\([^\(\)\[\]\{\}]+\)|\[[^\(\)\[\]\{\}]+\]|\{[^\(\)\[\]\{\}]+\})/;
+      let guard = 0;
+
+      while (guard++ < 40) {
+        const m = expr.match(reInner);
+        if (m) {
+          const block = m[0];
+          const openCh = block[0];
+          const closeCh = block[block.length - 1];
+          const inner = block.slice(1, -1).trim();
+          const tipo = openCh === '(' ? 'paréntesis ( )' : openCh === '[' ? 'corchete [ ]' : 'llave { }';
+
+          const sub = oneFlatStep(inner);
+          if (sub) {
+            const newBlock = `${openCh}${sub.next}${closeCh}`;
+            const nextExpr = expr.slice(0, m.index) + newBlock + expr.slice(m.index + block.length);
+            const hl = renderMathHtml(expr.slice(0, m.index))
+              + `${renderMathHtml(openCh)}<span class="active-sub">${renderMathHtml(inner)}</span>${renderMathHtml(closeCh)}`
+              + renderMathHtml(expr.slice(m.index + block.length));
+            out.push({ expr: nextExpr, desc: `Dentro del ${tipo} — ${sub.desc}`, calc: sub.calc, highlight: hl });
+            expr = nextExpr;
+            continue;
+          }
+
+          // Si el bloque ya tiene un solo valor, eliminarlo aplicando ley de signos si aplica
+          const prevChar = expr.slice(0, m.index).trimEnd().slice(-1);
+          const isNegVal = inner.startsWith('-');
+          let desc = `Eliminamos el ${tipo} (ya contiene un solo valor).`;
+          let calc = `${block} → ${inner}`;
+          let replaceWith = inner;
+
+          if (prevChar === '-' && expr.slice(0, m.index).trimEnd().length > 0) {
+            const beforeSignIdx = expr.slice(0, m.index).lastIndexOf('-');
+            if (isNegVal) {
+              replaceWith = `+ ${inner.slice(1)}`;
+              desc = `Eliminamos el ${tipo} precedido de (−): ley de signos (−)·(−) = (+).`;
+              calc = `−${block} → + ${inner.slice(1)}`;
+            } else {
+              replaceWith = `- ${inner}`;
+              desc = `Eliminamos el ${tipo} precedido de (−): ley de signos (−)·(+) = (−).`;
+              calc = `−${block} → − ${inner}`;
+            }
+            const hl = renderMathHtml(expr.slice(0, beforeSignIdx))
+              + `<span class="active-sub">-${renderMathHtml(block)}</span>`
+              + renderMathHtml(expr.slice(m.index + block.length));
+            const nextExpr = (expr.slice(0, beforeSignIdx) + replaceWith + expr.slice(m.index + block.length)).replace(/\s+/g, ' ').trim();
+            out.push({ expr: nextExpr, desc, calc, highlight: hl });
+            expr = nextExpr;
+            continue;
+          }
+
+          if (prevChar === '+') {
+            const beforeSignIdx = expr.slice(0, m.index).lastIndexOf('+');
+            if (isNegVal) {
+              replaceWith = `- ${inner.slice(1)}`;
+              desc = `Eliminamos el ${tipo} precedido de (+): ley de signos (+)·(−) = (−).`;
+              calc = `+${block} → − ${inner.slice(1)}`;
+            } else {
+              replaceWith = `+ ${inner}`;
+              desc = `Eliminamos el ${tipo} precedido de (+): conserva su signo.`;
+              calc = `+${block} → + ${inner}`;
+            }
+            const hl = renderMathHtml(expr.slice(0, beforeSignIdx))
+              + `<span class="active-sub">+${renderMathHtml(block)}</span>`
+              + renderMathHtml(expr.slice(m.index + block.length));
+            const nextExpr = (expr.slice(0, beforeSignIdx) + replaceWith + expr.slice(m.index + block.length)).replace(/\s+/g, ' ').trim();
+            out.push({ expr: nextExpr, desc, calc, highlight: hl });
+            expr = nextExpr;
+            continue;
+          }
+
+          const hl = renderMathHtml(expr.slice(0, m.index))
+            + `<span class="active-sub">${renderMathHtml(block)}</span>`
+            + renderMathHtml(expr.slice(m.index + block.length));
+          const nextExpr = (expr.slice(0, m.index) + replaceWith + expr.slice(m.index + block.length)).replace(/\s+/g, ' ').trim();
+          out.push({ expr: nextExpr, desc, calc, highlight: hl });
+          expr = nextExpr;
+          continue;
+        }
+
+        const sub = oneFlatStep(expr);
+        if (sub) {
+          out.push({ expr: sub.next, desc: sub.desc, calc: sub.calc, highlight: renderMathHtml(expr) });
+          expr = sub.next;
+          continue;
+        }
+        break;
+      }
+
+      const f = parseFrac(expr);
+      if (f && f.d !== 1n) {
+        const dec = (Number(f.n) / Number(f.d)).toFixed(6);
+        out[out.length - 1].calc += `  (≈ ${dec})`;
+      }
+      return out;
+    }
+
+    function renderStep() {
+      const s = steps[current];
+      document.getElementById('stepBadge').textContent = `Paso ${current} / ${steps.length - 1}`;
+      document.getElementById('stepDesc').textContent = s.desc;
+      document.getElementById('stepFormula').innerHTML = s.highlight ? s.highlight : renderMathHtml(s.expr);
+      const calcEl = document.getElementById('stepCalc');
+      if (s.calc) {
+        calcEl.innerHTML = renderMathHtml(s.calc);
+        calcEl.classList.remove('hidden');
+      } else {
+        calcEl.classList.add('hidden');
+      }
+      document.getElementById('btnPrev').disabled = current === 0;
+      document.getElementById('btnNext').disabled = current === steps.length - 1;
+
+      const hist = document.getElementById('historyBox');
+      hist.innerHTML = steps.map((st, idx) => `
+        <div class="px-2.5 py-1.5 rounded flex items-center flex-wrap gap-1 ${idx === current ? 'bg-blue-50 border border-blue-200 font-bold text-blue-900' : 'text-slate-600'}">
+          <span>${idx}.</span>
+          ${st.calc ? `<span>${renderMathHtml(st.calc)}</span> <span class="mx-1">→</span>` : ''}
+          <span>${renderMathHtml(st.expr)}</span>
+        </div>
+      `).join('');
+    }
+
+    function cargar() {
+      try {
+        steps = buildSteps(document.getElementById('exprInput').value);
+        current = 0;
+        renderStep();
+      } catch (e) {
+        document.getElementById('stepDesc').textContent = 'Error en la expresión: ' + e.message;
+      }
+    }
+
+    if (window.ARIT_INIT) {
+      if (window.ARIT_INIT.expr) document.getElementById('exprInput').value = window.ARIT_INIT.expr;
+      if (window.ARIT_INIT.enunciado) document.getElementById('enunciado').value = window.ARIT_INIT.enunciado;
+    }
+
+    document.getElementById('btnCargar').addEventListener('click', cargar);
+    document.getElementById('btnPrev').addEventListener('click', () => { if (current > 0) { current--; renderStep(); } });
+    document.getElementById('btnNext').addEventListener('click', () => { if (current < steps.length - 1) { current++; renderStep(); } });
+
+    cargar();
+  </script>
+</body>
+</html>

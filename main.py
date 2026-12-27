@@ -1,6 +1,8 @@
+import base64
 import streamlit as st
 from utils.cargador_archivos import leer_archivo_subido
 from modulos.eje_variacional import g8_algebra_basica, g8_polinomios_operaciones
+from modulos.eje_aritmetico import g8_polinomios_aritmeticos
 
 st.set_page_config(page_title="Suite Matemáticas (5.º a 11.º)", layout="wide")
 
@@ -27,19 +29,32 @@ archivo = st.sidebar.file_uploader(
     type=["pdf", "xlsx", "xls", "csv", "json"]
 )
 
+# Guardar o limpiar el archivo en session_state
 if archivo is not None:
-    resultado = leer_archivo_subido(archivo)
-    with st.expander(f"📄 Archivo cargado: {resultado['nombre']}", expanded=True):
-        if resultado["tipo"] == "tabla":
-            st.dataframe(resultado["contenido"], use_container_width=True)
-        elif resultado["tipo"] == "json":
-            st.json(resultado["contenido"])
-        elif resultado["tipo"] == "pdf":
-            for pag in resultado["contenido"]:
-                st.markdown(f"**Página {pag['pagina']}**")
-                st.text(pag["texto"][:1500] + ("..." if len(pag["texto"]) > 1500 else ""))
-        else:
-            st.warning("Formato de archivo no soportado.")
+    nombre = archivo.name
+    if nombre.lower().endswith(".pdf"):
+        st.session_state["pdf_nombre"] = nombre
+        st.session_state["pdf_bytes"] = archivo.getvalue()
+        st.sidebar.success(f"PDF listo: {nombre}")
+        with st.expander(f"📄 Ver guía cargada: {nombre} (clic para abrir/cerrar)", expanded=False):
+            b64 = base64.b64encode(st.session_state["pdf_bytes"]).decode("utf-8")
+            st.markdown(
+                f'<iframe src="data:application/pdf;base64,{b64}" '
+                f'width="100%" height="580" style="border:1px solid #cbd5e1; border-radius:8px;"></iframe>',
+                unsafe_allow_html=True,
+            )
+    else:
+        resultado = leer_archivo_subido(archivo)
+        with st.expander(f"📄 Archivo cargado: {resultado['nombre']}", expanded=False):
+            if resultado["tipo"] == "tabla":
+                st.dataframe(resultado["contenido"], use_container_width=True)
+            elif resultado["tipo"] == "json":
+                st.json(resultado["contenido"])
+            else:
+                st.warning("Formato de archivo no soportado.")
+else:
+    st.session_state.pop("pdf_bytes", None)
+    st.session_state.pop("pdf_nombre", None)
 
 # Enrutamiento por (grado, eje)
 if eje == "Variacional / Algebraico":
@@ -48,7 +63,7 @@ if eje == "Variacional / Algebraico":
             "3. Tema de 8.º:",
             [
                 "1. Álgebra Básica (Términos y Geometría)",
-                "2. Suma y Resta de Polinomios (Baldor / Symbolab)"
+                "2. Suma y Resta de Polinomios (Baldor)"
             ]
         )
         if tema.startswith("1."):
@@ -61,6 +76,14 @@ if eje == "Variacional / Algebraico":
     else:
         st.title(f"Eje Variacional · Grado {grado}")
         st.info("Aún no hay módulos cargados para este grado.")
+
+elif eje == "Numérico / Aritmético":
+    if grado == "8.º":
+        g8_polinomios_aritmeticos.render()
+    else:
+        st.title(f"Eje Numérico / Aritmético · Grado {grado}")
+        st.info("Aún no hay módulos cargados para este grado.")
+
 else:
     st.title(f"Eje: {eje} · Grado {grado}")
     st.info("Este eje está listo en la arquitectura. Lo iremos llenando módulo por módulo.")

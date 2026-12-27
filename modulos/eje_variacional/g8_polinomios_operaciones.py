@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
@@ -23,9 +24,31 @@ def _mostrar_latex(titulo: str, expr):
     st.latex(sp.latex(expr))
 
 
+def _mapear_modo_tablero(modo_calc: str) -> str:
+    if modo_calc == "Suma de polinomios (A + B + C)":
+        return "suma"
+    if modo_calc == "Resta: De A restar B (A - B)":
+        return "resta"
+    if modo_calc == "De la suma (A + B) restar la diferencia (C - D)":
+        return "ab_menos_cd"
+    if modo_calc == "Restar la suma (A + B + C) de D":
+        return "d_menos_abc"
+    return "suma"
+
+
 def render():
     st.title("Eje Variacional · 8.º · Operaciones con Polinomios")
     st.caption("Disposición estilo Álgebra de Baldor + Calculadora Dinámica Baldor + Tablero interactivo")
+
+    # Valores iniciales compartidos entre Pestaña 3 y Pestaña 4
+    if "baldor_data" not in st.session_state:
+        st.session_state["baldor_data"] = {
+            "op": "suma",
+            "A": "x^3 - 5x^2 + 4x",
+            "B": "6x^2 - 6x + 3",
+            "C": "8x^2 + 8x - 3",
+            "D": "2x^3 - 16x^2 + 5x + 12",
+        }
 
     tab_teoria, tab_ejemplos, tab_calc, tab_tablero = st.tabs([
         "📖 1. Fundamento Teórico",
@@ -123,7 +146,7 @@ def render():
             ]
         )
 
-        st.caption("Puedes escribir con `^` o `**`, y sin `*` (ej: `2x^2 + 3x - 10`).")
+        st.caption("Puedes escribir con `^` o `**`, y sin `*` (ej: `2x^2 + 3x - 10`). Los polinomios de suma/resta se envían automáticamente a la pestaña 4.")
 
         if modo == "Expresión libre con signos de agrupación":
             expr_txt = st.text_input(
@@ -151,20 +174,30 @@ def render():
                 "Restar la suma (A + B + C) de D",
             ]
 
+            prev = st.session_state["baldor_data"]
             c1, c2 = st.columns(2)
             with c1:
-                txt_a = st.text_input("Polinomio A:", value="x^3 - 5x^2 + 4x")
-                txt_c = st.text_input("Polinomio C:", value="8x^2 + 8x - 3") if usa_c else "0"
+                txt_a = st.text_input("Polinomio A:", value=prev["A"])
+                txt_c = st.text_input("Polinomio C:", value=prev["C"]) if usa_c else prev["C"]
             with c2:
-                txt_b = st.text_input("Polinomio B:", value="6x^2 - 6x + 3")
-                txt_d = st.text_input("Polinomio D:", value="2x^3 - 16x^2 + 5x + 12") if usa_d else "0"
+                txt_b = st.text_input("Polinomio B:", value=prev["B"])
+                txt_d = st.text_input("Polinomio D:", value=prev["D"]) if usa_d else prev["D"]
+
+            # Sincronizar automáticamente hacia la Pestaña 4 (Tablero Baldor)
+            st.session_state["baldor_data"] = {
+                "op": _mapear_modo_tablero(modo),
+                "A": txt_a,
+                "B": txt_b,
+                "C": txt_c,
+                "D": txt_d,
+            }
 
             if st.button("Resolver paso a paso", type="primary"):
                 try:
                     A = _leer_expr(txt_a)
                     B = _leer_expr(txt_b)
-                    C = _leer_expr(txt_c)
-                    D = _leer_expr(txt_d)
+                    C = _leer_expr(txt_c) if usa_c else 0
+                    D = _leer_expr(txt_d) if usa_d else 0
 
                     st.markdown("### Disposición y procedimiento")
                     if modo == "Suma de polinomios (A + B + C)":
@@ -209,7 +242,7 @@ def render():
                         _mostrar_latex("Divisor (B):", B)
                         st.divider()
                         _mostrar_latex("Cociente:", sp.simplify(cociente))
-                        _mostrar_latex("Residuo:", sp.simplify(residu))
+                        _mostrar_latex("Residuo:", sp.simplify(residuo))
 
                 except Exception as e:
                     st.error(f"Revisa la sintaxis de los polinomios: {e}")
@@ -218,6 +251,11 @@ def render():
         st.subheader("Tablero interactivo de columnas (Arrastrar y soltar)")
         html_path = Path("visualizadores/baldor_arrastrar.html")
         if html_path.exists():
-            components.html(html_path.read_text(encoding="utf-8"), height=660)
+            html = html_path.read_text(encoding="utf-8")
+            # Inyectar datos desde la Pestaña 3 para precargar el tablero
+            payload = json.dumps(st.session_state["baldor_data"], ensure_ascii=False)
+            inyeccion = f"<script>window.BALDOR_INIT = {payload};</script>"
+            html = html.replace("</head>", f"{inyeccion}\n</head>")
+            components.html(html, height=760, scrolling=True)
         else:
             st.warning("No se encontró el archivo visualizadores/baldor_arrastrar.html")
