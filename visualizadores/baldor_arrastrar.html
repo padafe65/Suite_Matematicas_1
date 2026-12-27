@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .chip { cursor: grab; user-select: none; }
+    .chip:active { cursor: grabbing; }
+    .dropzone.over { background-color: #dbeafe; border-color: #2563eb; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-3">
+  <div class="max-w-5xl mx-auto space-y-4">
+
+    <!-- Controles superiores -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-slate-800">Tablero Interactivo · Estilo Baldor (Arrastrar y Ordenar)</h2>
+        <select id="opSelect" class="text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
+          <option value="suma">Suma: A + B</option>
+          <option value="resta">Resta: A − B (cambia signos de B)</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">Polinomio A (horizontal, usa ^ para exponentes):</label>
+          <input id="polyA" type="text" value="x^3 - 5x^2 + 4x - 10"
+                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Polinomio B (horizontal):</label>
+          <input id="polyB" type="text" value="6x^2 - 6x + 3"
+                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="btnGenerar" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg">
+          1. Generar fichas
+        </button>
+        <button id="btnAutoOrdenar" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg">
+          2. Auto-ordenar (ejemplo)
+        </button>
+        <button id="btnSignos" class="bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg hidden">
+          Cambiar signos a B (−B)
+        </button>
+      </div>
+    </div>
+
+    <!-- Bandeja de fichas para arrastrar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
+      <div class="text-xs font-bold text-slate-600">Arrastra cada ficha a su columna correspondiente:</div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <span class="text-xs font-bold text-blue-700 w-16">Fila A:</span>
+        <div id="poolA" class="flex flex-wrap gap-2 min-h-[34px]"></div>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <span class="text-xs font-bold text-amber-700 w-16">Fila B:</span>
+        <div id="poolB" class="flex flex-wrap gap-2 min-h-[34px]"></div>
+      </div>
+    </div>
+
+    <!-- Tabla de columnas semejantes -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+      <table class="w-full text-center border-collapse">
+        <thead>
+          <tr class="text-sm font-bold text-slate-700 border-b border-slate-200">
+            <th class="p-2 w-24 text-left">Polinomio</th>
+            <th class="p-2">x³</th>
+            <th class="p-2">x²</th>
+            <th class="p-2">x</th>
+            <th class="p-2">Independiente (#)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="border-b border-slate-100">
+            <td class="p-2 text-left text-xs font-bold text-blue-700">A</td>
+            <td class="p-1.5"><div data-row="A" data-deg="3" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+            <td class="p-1.5"><div data-row="A" data-deg="2" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+            <td class="p-1.5"><div data-row="A" data-deg="1" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+            <td class="p-1.5"><div data-row="A" data-deg="0" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+          </tr>
+          <tr class="border-b-2 border-slate-800">
+            <td id="labelB" class="p-2 text-left text-xs font-bold text-amber-700">+ B</td>
+            <td class="p-1.5"><div data-row="B" data-deg="3" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+            <td class="p-1.5"><div data-row="B" data-deg="2" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+            <td class="p-1.5"><div data-row="B" data-deg="1" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+            <td class="p-1.5"><div data-row="B" data-deg="0" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex items-center justify-center gap-1 p-1"></div></td>
+          </tr>
+          <tr class="bg-emerald-50 font-mono font-bold text-emerald-900">
+            <td class="p-2 text-left text-xs font-bold text-emerald-800">Resultado</td>
+            <td id="res3" class="p-2">0</td>
+            <td id="res2" class="p-2">0</td>
+            <td id="res1" class="p-2">0</td>
+            <td id="res0" class="p-2">0</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span id="msg" class="text-xs text-slate-500">Arrastra las fichas o pulsa "Auto-ordenar" para ver la disposición.</span>
+        <span id="finalPoly" class="font-mono font-bold text-blue-800 bg-blue-50 border border-blue-200 px-3 py-1 rounded-lg"></span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let dragged = null;
+    let signosCambiados = false;
+
+    function parsePoly(str) {
+      const clean = str.replace(/\s+/g, '').replace(/−/g, '-').replace(/\*\*/g, '^');
+      const parts = clean.match(/[+-]?[^+-]+/g) || [];
+      return parts.map((raw, idx) => {
+        const m = raw.match(/^([+-]?\d*\.?\d*)?(x(?:\^(\d+))?)?$/i);
+        if (!m) return null;
+        let coefStr = m[1];
+        const hasX = Boolean(m[2]);
+        let deg = hasX ? (m[3] ? parseInt(m[3], 10) : 1) : 0;
+        let coef = 1;
+        if (coefStr === '-' ) coef = -1;
+        else if (coefStr === '+' || coefStr === '' || coefStr === undefined) coef = 1;
+        else coef = parseFloat(coefStr);
+        if (isNaN(coef)) return null;
+        return { id: `${Date.now()}_${idx}_${Math.random()}`, coef, deg };
+      }).filter(Boolean);
+    }
+
+    function formatTerm(coef, deg) {
+      const sign = coef >= 0 ? '+' : '−';
+      const abs = Math.abs(coef);
+      if (deg === 0) return `${sign} ${abs}`;
+      const coefPart = abs === 1 ? '' : `${abs}`;
+      const xPart = deg === 1 ? 'x' : deg === 2 ? 'x²' : deg === 3 ? 'x³' : `x^${deg}`;
+      return `${sign} ${coefPart}${xPart}`;
+    }
+
+    function makeChip(term, row) {
+      const div = document.createElement('div');
+      div.draggable = true;
+      div.dataset.row = row;
+      div.dataset.deg = term.deg;
+      div.dataset.coef = term.coef;
+      const color = row === 'A'
+        ? 'bg-blue-100 text-blue-900 border-blue-300'
+        : 'bg-amber-100 text-amber-900 border-amber-300';
+      div.className = `chip px-3 py-1 rounded-lg border font-mono text-sm font-bold shadow-sm ${color}`;
+      div.textContent = formatTerm(term.coef, term.deg);
+      div.addEventListener('dragstart', () => { dragged = div; });
+      return div;
+    }
+
+    function clearZones() {
+      document.querySelectorAll('.dropzone').forEach(z => z.innerHTML = '');
+    }
+
+    function calcular() {
+      const sums = { 3: 0, 2: 0, 1: 0, 0: 0 };
+      document.querySelectorAll('.dropzone .chip').forEach(ch => {
+        const d = parseInt(ch.dataset.deg, 10);
+        const c = parseFloat(ch.dataset.coef);
+        if (sums[d] !== undefined) sums[d] += c;
+      });
+      const terms = [];
+      [3, 2, 1, 0].forEach(d => {
+        const val = Number(sums[d].toFixed(2));
+        document.getElementById('res' + d).textContent = val === 0 ? '—' : formatTerm(val, d);
+        if (val !== 0) terms.push(formatTerm(val, d));
+      });
+      document.getElementById('finalPoly').textContent =
+        terms.length ? `Total: ${terms.join(' ').replace(/^\+\s/, '')}` : 'Total: 0';
+    }
+
+    function generar() {
+      signosCambiados = false;
+      clearZones();
+      const poolA = document.getElementById('poolA');
+      const poolB = document.getElementById('poolB');
+      poolA.innerHTML = '';
+      poolB.innerHTML = '';
+      parsePoly(document.getElementById('polyA').value).forEach(t => poolA.appendChild(makeChip(t, 'A')));
+      parsePoly(document.getElementById('polyB').value).forEach(t => poolB.appendChild(makeChip(t, 'B')));
+      const esResta = document.getElementById('opSelect').value === 'resta';
+      document.getElementById('btnSignos').classList.toggle('hidden', !esResta);
+      document.getElementById('labelB').textContent = esResta ? '− B' : '+ B';
+      document.getElementById('msg').textContent = 'Fichas listas. Arrástralas a la columna de su grado.';
+      calcular();
+    }
+
+    function autoOrdenar() {
+      document.querySelectorAll('#poolA .chip, #poolB .chip').forEach(ch => {
+        const z = document.querySelector(`.dropzone[data-row="${ch.dataset.row}"][data-deg="${ch.dataset.deg}"]`);
+        if (z) z.appendChild(ch);
+      });
+      calcular();
+    }
+
+    function cambiarSignosB() {
+      document.querySelectorAll('.chip[data-row="B"]').forEach(ch => {
+        const nuevo = -parseFloat(ch.dataset.coef);
+        ch.dataset.coef = nuevo;
+        ch.textContent = formatTerm(nuevo, parseInt(ch.dataset.deg, 10));
+        ch.classList.toggle('bg-rose-100');
+        ch.classList.toggle('border-rose-300');
+        ch.classList.toggle('text-rose-900');
+      });
+      signosCambiados = !signosCambiados;
+      document.getElementById('msg').textContent = 'Signos de B cambiados (ahora puedes sumar por columna).';
+      calcular();
+    }
+
+    document.querySelectorAll('.dropzone').forEach(z => {
+      z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('over'); });
+      z.addEventListener('dragleave', () => z.classList.remove('over'));
+      z.addEventListener('drop', e => {
+        e.preventDefault();
+        z.classList.remove('over');
+        if (!dragged) return;
+        if (dragged.dataset.row !== z.dataset.row || dragged.dataset.deg !== z.dataset.deg) {
+          document.getElementById('msg').textContent = 'Revisa la fila (A/B) y la columna de grado antes de soltar.';
+          return;
+        }
+        z.appendChild(dragged);
+        document.getElementById('msg').textContent = '¡Correcto! Término ubicado en su columna.';
+        calcular();
+      });
+    });
+
+    document.getElementById('btnGenerar').addEventListener('click', generar);
+    document.getElementById('btnAutoOrdenar').addEventListener('click', autoOrdenar);
+    document.getElementById('btnSignos').addEventListener('click', cambiarSignosB);
+    document.getElementById('opSelect').addEventListener('change', generar);
+
+    generar();
+  </script>
+</body>
+</html>

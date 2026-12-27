@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    input[type="range"] { accent-color: #2563eb; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-3">
+  <div class="max-w-5xl mx-auto space-y-3">
+
+    <!-- Selector de Modo -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-sm font-bold text-slate-700">Modo de visualización:</span>
+        <select id="modeSelect" class="text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="seg">1D · Segmentos: a·x + b·y (positivos y negativos)</option>
+          <option value="area_coef">2D · Suma de Áreas: a·x²</option>
+          <option value="rect">2D · Rectángulo / Triángulo: x · y</option>
+          <option value="vol_coef">3D · Suma de Volúmenes: a·x³</option>
+          <option value="caja">3D · Cajas Rectangulares: a·(x · y · z)</option>
+          <option value="caja_xy2">Niveles 5 y 6 · Cajas a·xy² y Área Total</option>
+        </select>
+      </div>
+      <span id="formulaBadge" class="bg-blue-50 text-blue-800 border border-blue-200 px-3 py-1 rounded-lg font-mono text-sm font-bold">
+        2x + 3y
+      </span>
+    </div>
+
+    <!-- Controles dinámicos -->
+    <div id="controlsBox" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-center">
+    </div>
+
+    <!-- Lienzo principal SVG -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+      <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+        <h3 id="canvasTitle" class="font-bold text-slate-800 text-sm">Representación Geométrica</h3>
+        <span id="resultText" class="text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"></span>
+      </div>
+      <svg id="mainSvg" viewBox="0 0 780 340" class="w-full h-[360px] bg-slate-50 rounded-xl border border-slate-100"></svg>
+      <p id="noteText" class="text-xs text-slate-500 mt-2"></p>
+    </div>
+
+  </div>
+
+  <script>
+    const state = {
+      mode: 'seg',
+      a: 2,
+      b: 3,
+      x: 2,
+      y: 4,
+      z: 3,
+      usarZ: false,
+      modoTriangulo: false,
+      formaArea: 'cuadrado'
+    };
+
+    const modeSelect = document.getElementById('modeSelect');
+    const controlsBox = document.getElementById('controlsBox');
+    const mainSvg = document.getElementById('mainSvg');
+    const formulaBadge = document.getElementById('formulaBadge');
+    const resultText = document.getElementById('resultText');
+    const canvasTitle = document.getElementById('canvasTitle');
+    const noteText = document.getElementById('noteText');
+
+    function fmt(n) {
+      return Number(n.toFixed(2)).toString();
+    }
+
+    function repeatSum(term, n) {
+      const k = Math.abs(Math.round(n));
+      if (k === 0) return '0';
+      if (k <= 4) return Array(k).fill(term).join(' + ');
+      return `${term} + ${term} + ... (${k} veces)`;
+    }
+
+    function sliderHtml(id, label, min, max, step, val, color) {
+      return `
+        <div>
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <label for="${id}">${label}</label>
+            <span class="font-mono text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">${val}</span>
+          </div>
+          <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}"
+                 class="w-full cursor-pointer" style="accent-color:${color};" />
+        </div>`;
+    }
+
+    function buildControls() {
+      const m = state.mode;
+      let html = '';
+      if (m === 'seg') {
+        html += sliderHtml('ctrl_a', 'Coef. a (veces x)', -5, 5, 1, state.a, '#059669');
+        html += sliderHtml('ctrl_x', 'Longitud x', 1, 7, 0.5, state.x, '#059669');
+        html += sliderHtml('ctrl_b', 'Coef. b (veces y)', -5, 5, 1, state.b, '#d97706');
+        html += sliderHtml('ctrl_y', 'Longitud y', 1, 7, 0.5, state.y, '#d97706');
+      } else if (m === 'area_coef') {
+        html += sliderHtml('ctrl_a', 'Coef. a (cantidad)', -4, 4, 1, state.a, '#2563eb');
+        html += sliderHtml('ctrl_x', 'Lado x', 1, 7, 0.5, state.x, '#2563eb');
+        html += `
+          <div class="text-xs font-semibold">
+            <label class="block mb-1">Forma geométrica:</label>
+            <select id="ctrl_formaArea" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1">
+              <option value="cuadrado" ${state.formaArea === 'cuadrado' ? 'selected' : ''}>Cuadrados (x²)</option>
+              <option value="triangulo" ${state.formaArea === 'triangulo' ? 'selected' : ''}>Triángulos rect. (x²/2)</option>
+            </select>
+          </div>`;
+      } else if (m === 'rect') {
+        html += sliderHtml('ctrl_a', 'Cantidad (a)', 1, 4, 1, Math.max(1, Math.abs(state.a)), '#7c3aed');
+        html += sliderHtml('ctrl_x', 'Largo / base x', 1, 7, 0.5, state.x, '#2563eb');
+        html += sliderHtml('ctrl_y', 'Ancho / alto y', 1, 7, 0.5, state.y, '#d97706');
+        html += `
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <input id="ctrl_modoTriangulo" type="checkbox" ${state.modoTriangulo ? 'checked' : ''} class="accent-violet-600 w-4 h-4"/>
+            Mostrar como triángulos (xy/2)
+          </label>`;
+      } else if (m === 'vol_coef') {
+        html += sliderHtml('ctrl_a', 'Coef. a (cubos x³)', -4, 4, 1, state.a, '#7c3aed');
+        html += sliderHtml('ctrl_x', 'Arista x', 1, 7, 0.5, state.x, '#7c3aed');
+      } else if (m === 'caja') {
+        html += sliderHtml('ctrl_a', 'Cantidad de cajas (a)', 1, 4, 1, Math.max(1, Math.abs(state.a)), '#7c3aed');
+        html += sliderHtml('ctrl_x', 'Ancho x', 1, 7, 0.5, state.x, '#2563eb');
+        html += sliderHtml('ctrl_y', 'Alto y', 1, 7, 0.5, state.y, '#059669');
+        html += sliderHtml('ctrl_z', 'Profundidad z', 1, 7, 0.5, state.z, '#7c3aed');
+      } else if (m === 'caja_xy2') {
+        html += sliderHtml('ctrl_a', 'Cantidad de cajas (a)', 1, 4, 1, Math.max(1, Math.abs(state.a)), '#7c3aed');
+        html += sliderHtml('ctrl_x', 'Largo x', 1, 7, 0.5, state.x, '#2563eb');
+        html += sliderHtml('ctrl_y', 'Alto y', 1, 7, 0.5, state.y, '#059669');
+        if (state.usarZ) {
+          html += sliderHtml('ctrl_z', 'Profundidad z', 1, 7, 0.5, state.z, '#d97706');
+        }
+        html += `
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+            <input id="ctrl_usarZ" type="checkbox" ${state.usarZ ? 'checked' : ''} class="accent-amber-600 w-4 h-4"/>
+            Usar profundidad z (no cuadrada)
+          </label>`;
+      }
+      controlsBox.innerHTML = html;
+
+      ['a', 'b', 'x', 'y', 'z'].forEach(k => {
+        const el = document.getElementById('ctrl_' + k);
+        if (el) {
+          el.addEventListener('input', () => {
+            state[k] = parseFloat(el.value);
+            buildControls();
+            render();
+          });
+        }
+      });
+      const chkZ = document.getElementById('ctrl_usarZ');
+      if (chkZ) chkZ.addEventListener('change', () => { state.usarZ = chkZ.checked; buildControls(); render(); });
+      const chkT = document.getElementById('ctrl_modoTriangulo');
+      if (chkT) chkT.addEventListener('change', () => { state.modoTriangulo = chkT.checked; buildControls(); render(); });
+      const selF = document.getElementById('ctrl_formaArea');
+      if (selF) selF.addEventListener('change', () => { state.formaArea = selF.value; buildControls(); render(); });
+    }
+
+    function drawBox(cx, cy, w, h, dx, dy, cFront, cTop, cRight, stroke, labelFront, labelTop) {
+      return `
+        <g>
+          <polygon points="${cx},${cy} ${cx+w},${cy} ${cx+w},${cy+h} ${cx},${cy+h}" fill="${cFront}" stroke="${stroke}" stroke-width="1.8" />
+          <polygon points="${cx},${cy} ${cx+dx},${cy-dy} ${cx+w+dx},${cy-dy} ${cx+w},${cy}" fill="${cTop}" stroke="${stroke}" stroke-width="1.8" />
+          <polygon points="${cx+w},${cy} ${cx+w+dx},${cy-dy} ${cx+w+dx},${cy+h-dy} ${cx+w},${cy+h}" fill="${cRight}" stroke="${stroke}" stroke-width="1.8" />
+          ${labelFront ? `<text x="${cx+w/2}" y="${cy+h/2+4}" text-anchor="middle" font-size="11" font-weight="bold" fill="${stroke}">${labelFront}</text>` : ''}
+          ${labelTop ? `<text x="${cx+w/2+dx/2}" y="${cy-dy/2+3}" text-anchor="middle" font-size="10" font-weight="bold" fill="${stroke}">${labelTop}</text>` : ''}
+        </g>`;
+    }
+
+    function render() {
+      const { mode, a, b, x, y, z, usarZ, modoTriangulo, formaArea } = state;
+      let svg = '';
+
+      if (mode === 'seg') {
+        const signoB = b >= 0 ? '+' : '-';
+        const expr = `${a}x ${signoB} ${Math.abs(b)}y`;
+        const total = a * x + b * y;
+        formulaBadge.textContent = expr;
+        resultText.textContent = `${expr} = ${fmt(a)}·(${fmt(x)}) ${signoB} ${Math.abs(b)}·(${fmt(y)}) = ${fmt(total)}`;
+        canvasTitle.textContent = '1D · Tramos separados y suma total coloreada en la recta numérica';
+        noteText.textContent = 'Verde = tramos de x. Naranja = tramos de y. Rojo = valores negativos (van hacia la izquierda).';
+
+        const scale = 12;
+        svg += `<text x="20" y="34" font-size="12" font-weight="bold" fill="#334155">1) Cada término en tramos separados:</text>`;
+        let px = 30;
+        const wX = Math.max(16, x * scale);
+        for (let i = 0; i < Math.abs(a); i++) {
+          const fill = a >= 0 ? '#10b981' : '#ef4444';
+          svg += `<rect x="${px}" y="48" width="${wX}" height="24" rx="4" fill="${fill}" stroke="#ffffff" stroke-width="1.5"/>`;
+          svg += `<text x="${px + wX/2}" y="64" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">${a >= 0 ? '+x' : '-x'}</text>`;
+          px += wX + 4;
+        }
+        px += 18;
+        const wY = Math.max(16, y * scale);
+        for (let i = 0; i < Math.abs(b); i++) {
+          const fill = b >= 0 ? '#f59e0b' : '#dc2626';
+          svg += `<rect x="${px}" y="48" width="${wY}" height="24" rx="4" fill="${fill}" stroke="#ffffff" stroke-width="1.5"/>`;
+          svg += `<text x="${px + wY/2}" y="64" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">${b >= 0 ? '+y' : '-y'}</text>`;
+          px += wY + 4;
+        }
+
+        // Recta numérica con segmentos de colores separados
+        svg += `<text x="20" y="130" font-size="12" font-weight="bold" fill="#334155">2) Resultado unido en la recta numérica (origen en 0):</text>`;
+        const originX = 390;
+        const axisY = 215;
+        svg += `<line x1="30" y1="${axisY}" x2="750" y2="${axisY}" stroke="#94a3b8" stroke-width="2" />`;
+        svg += `<circle cx="${originX}" cy="${axisY}" r="4.5" fill="#0f172a" />`;
+        svg += `<text x="${originX}" y="${axisY + 20}" text-anchor="middle" font-size="11" font-family="monospace" fill="#0f172a">0</text>`;
+
+        let cur = originX;
+        const segXpx = a * x * scale;
+        const segYpx = b * y * scale;
+        // Bloque X
+        if (segXpx !== 0) {
+          const bx = Math.min(cur, cur + segXpx);
+          const bw = Math.abs(segXpx);
+          const colX = a >= 0 ? '#10b981' : '#ef4444';
+          svg += `<rect x="${bx}" y="${axisY - 28}" width="${Math.max(4, bw)}" height="22" rx="3" fill="${colX}" opacity="0.9"/>`;
+          svg += `<text x="${bx + bw/2}" y="${axisY - 13}" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">${a}x</text>`;
+          cur += segXpx;
+        }
+        // Bloque Y
+        if (segYpx !== 0) {
+          const by = Math.min(cur, cur + segYpx);
+          const bw = Math.abs(segYpx);
+          const colY = b >= 0 ? '#f59e0b' : '#dc2626';
+          svg += `<rect x="${by}" y="${axisY - 28}" width="${Math.max(4, bw)}" height="22" rx="3" fill="${colY}" opacity="0.9"/>`;
+          svg += `<text x="${by + bw/2}" y="${axisY - 13}" text-anchor="middle" font-size="10" font-weight="bold" fill="#fff">${b >= 0 ? '+' : ''}${b}y</text>`;
+          cur += segYpx;
+        }
+        svg += `<text x="390" y="${axisY + 52}" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">${a}x (${fmt(a*x)}) ${signoB} ${Math.abs(b)}y (${fmt(Math.abs(b)*y)}) = ${fmt(total)}</text>`;
+      }
+
+      else if (mode === 'area_coef') {
+        const count = Math.abs(a);
+        const esTri = formaArea === 'triangulo';
+        const area1 = esTri ? (x * x) / 2 : x * x;
+        const totalArea = a * area1;
+        const unitLabel = esTri ? 'x²/2' : 'x²';
+        const sumaAlg = a >= 0 ? repeatSum(unitLabel, count) : `-(${repeatSum(unitLabel, count)})`;
+        formulaBadge.textContent = `${a}·(${unitLabel})`;
+        resultText.textContent = `${sumaAlg} = ${a}·(${unitLabel}) = ${fmt(totalArea)}`;
+        canvasTitle.textContent = `2D · ${count} ${esTri ? 'triángulo(s) de área x²/2' : 'cuadrado(s) de área x²'}`;
+        noteText.textContent = a < 0 ? 'Las figuras rojas representan área negativa (que se resta).' : 'Al aumentar el coeficiente a, se agregan más figuras semejantes.';
+
+        const side = Math.min(110, 26 + x * 13);
+        const gap = 22;
+        const totalW = count * side + Math.max(0, count - 1) * gap;
+        let sx = (780 - totalW) / 2;
+        const sy = (320 - side) / 2;
+        if (count === 0) {
+          svg += `<text x="390" y="170" text-anchor="middle" font-size="14" font-weight="bold" fill="#64748b">0 (no hay área)</text>`;
+        } else {
+          for (let i = 0; i < count; i++) {
+            const fill = a >= 0 ? '#bfdbfe' : '#fecaca';
+            const stroke = a >= 0 ? '#1d4ed8' : '#b91c1c';
+            if (!esTri) {
+              svg += `<rect x="${sx}" y="${sy}" width="${side}" height="${side}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="2.5" />`;
+              svg += `<text x="${sx + side/2}" y="${sy - 6}" text-anchor="middle" font-size="11" font-family="monospace" fill="${stroke}">x=${fmt(x)}</text>`;
+              svg += `<text x="${sx + side/2}" y="${sy + side/2 + 5}" text-anchor="middle" font-size="13" font-weight="bold" fill="${stroke}">${a >= 0 ? '' : '-'}x²</text>`;
+            } else {
+              svg += `<polygon points="${sx},${sy+side} ${sx+side},${sy+side} ${sx},${sy}" fill="${fill}" stroke="${stroke}" stroke-width="2.5" />`;
+              svg += `<text x="${sx + side*0.32}" y="${sy + side*0.72}" text-anchor="middle" font-size="11" font-weight="bold" fill="${stroke}">${a >= 0 ? '' : '-'}x²/2</text>`;
+            }
+            sx += side + gap;
+          }
+        }
+      }
+
+      else if (mode === 'rect') {
+        const count = Math.max(1, Math.round(Math.abs(a)));
+        const area1 = modoTriangulo ? (x * y) / 2 : x * y;
+        const totalArea = count * area1;
+        const unitTerm = modoTriangulo ? '(xy/2)' : 'xy';
+        const exprSum = repeatSum(unitTerm, count);
+        formulaBadge.textContent = modoTriangulo ? `${count}·(xy/2)` : `${count}xy`;
+        resultText.textContent = `${exprSum} = ${fmt(totalArea)}`;
+        canvasTitle.textContent = modoTriangulo
+          ? `2D · ${count} triángulo(s) de base x y altura y (2 triángulos forman 1 rectángulo xy)`
+          : `2D · ${count} rectángulo(s) de largo x y ancho y`;
+        noteText.textContent = modoTriangulo && count === 2
+          ? '¡Observa! Dos triángulos de área xy/2 se unen exactamente para formar un rectángulo de área xy.'
+          : 'Expresión algebraica primero y cálculo numérico después.';
+
+        const rw = Math.min(145, 36 + x * 16);
+        const rh = Math.min(130, 30 + y * 14);
+        const gap = modoTriangulo && count === 2 ? 0 : 24;
+        const totalW = count * rw + Math.max(0, count - 1) * gap;
+        let rx = (780 - totalW) / 2;
+        const ry = (320 - rh) / 2;
+        for (let i = 0; i < count; i++) {
+          if (!modoTriangulo) {
+            svg += `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="4" fill="#fde68a" stroke="#b45309" stroke-width="2.2" />`;
+            svg += `<text x="${rx + rw/2}" y="${ry + rh/2 + 5}" text-anchor="middle" font-size="12" font-weight="bold" fill="#78350f">xy=${fmt(area1)}</text>`;
+          } else {
+            if (i === 1 && count === 2) {
+              // segundo triángulo invertido formando el rectángulo
+              svg += `<polygon points="${rx-rw},${ry} ${rx},${ry} ${rx},${ry+rh}" fill="#bbf7d0" stroke="#15803d" stroke-width="2.2" />`;
+              svg += `<text x="${rx - rw*0.32}" y="${ry + rh*0.35}" text-anchor="middle" font-size="11" font-weight="bold" fill="#14532d">xy/2</text>`;
+            } else {
+              svg += `<polygon points="${rx},${ry+rh} ${rx+rw},${ry+rh} ${rx},${ry}" fill="#fde68a" stroke="#b45309" stroke-width="2.2" />`;
+              svg += `<text x="${rx + rw*0.32}" y="${ry + rh*0.72}" text-anchor="middle" font-size="11" font-weight="bold" fill="#78350f">xy/2</text>`;
+            }
+          }
+          rx += rw + gap;
+        }
+        svg += `<text x="390" y="315" text-anchor="middle" font-size="12" font-weight="bold" fill="#334155">Base x=${fmt(x)}, Alto y=${fmt(y)} → Total = ${count} · ${modoTriangulo ? 'xy/2' : 'xy'} = ${fmt(totalArea)}</text>`;
+      }
+
+      else if (mode === 'vol_coef') {
+        const count = Math.abs(a);
+        const totalVol = a * x * x * x;
+        formulaBadge.textContent = `${a}x³`;
+        resultText.textContent = `${a >= 0 ? repeatSum('x³', count) : `-(${repeatSum('x³', count)})`} = ${a}x³ = ${fmt(totalVol)}`;
+        canvasTitle.textContent = `3D · ${count} cubo(s) de volumen x³`;
+        noteText.textContent = a < 0 ? 'Los cubos rojos representan volumen negativo.' : 'Cada cubo violeta tiene arista x y volumen x³.';
+        const s = Math.min(82, 28 + x * 8);
+        const dx = s * 0.42, dy = s * 0.30, gap = 30;
+        const totalW = count * (s + dx) + Math.max(0, count - 1) * gap;
+        let cx = (780 - totalW) / 2;
+        const cy = (320 - s) / 2 + dy / 2;
+        for (let i = 0; i < count; i++) {
+          svg += a >= 0
+            ? drawBox(cx, cy, s, s, dx, dy, '#c4b5fd', '#ddd6fe', '#8b5cf6', '#4c1d95', 'x³', '')
+            : drawBox(cx, cy, s, s, dx, dy, '#fca5a5', '#fecaca', '#ef4444', '#7f1d1d', '-x³', '');
+          cx += s + dx + gap;
+        }
+      }
+
+      else if (mode === 'caja') {
+        const count = Math.max(1, Math.round(Math.abs(a)));
+        const vol1 = x * y * z;
+        const volTot = count * vol1;
+        formulaBadge.textContent = `${count}xyz`;
+        resultText.textContent = `${repeatSum('xyz', count)} = ${count}xyz = ${count}·(${fmt(x)}·${fmt(y)}·${fmt(z)}) = ${fmt(volTot)}`;
+        canvasTitle.textContent = `3D · ${count} caja(s) rectangular(es) de dimensiones x · y · z`;
+        noteText.textContent = 'La cara frontal azul tiene área xy; la superior verde xz; la derecha violeta yz.';
+        const w = Math.min(95, 28 + x * 10);
+        const h = Math.min(90, 26 + y * 9);
+        const dx = z * 8, dy = z * 5;
+        const cols = count <= 2 ? count : 2;
+        for (let i = 0; i < count; i++) {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const bx = cols === 1 ? 390 - (w + dx)/2 : 210 + col * 240;
+          const by = count <= 2 ? 165 - h/2 + dy/2 : 95 + row * 135;
+          svg += drawBox(bx, by, w, h, dx, dy, '#bfdbfe', '#a7f3d0', '#c4b5fd', '#1e3a8a', 'xy', 'xz');
+        }
+      }
+
+      else if (mode === 'caja_xy2') {
+        const count = Math.max(1, Math.round(Math.abs(a)));
+        const prof = usarZ ? z : y;
+        const vol1 = x * y * prof;
+        const volTot = count * vol1;
+        const area1 = 2 * y * prof + 2 * x * y + 2 * x * prof;
+        const volTerm = usarZ ? 'xyz' : 'xy²';
+        const areaFormula = usarZ ? '2yz + 2xy + 2xz' : '2y² + 4xy';
+        formulaBadge.textContent = `V = ${count}${volTerm} | A₁ = ${areaFormula}`;
+        resultText.textContent = `V total = ${fmt(volTot)} · Área 1 caja = ${fmt(area1)}`;
+        canvasTitle.textContent = `Niveles 5 y 6 · ${count} caja(s) · Cara frontal azul = xy (no xy²)`;
+        noteText.textContent = 'Izquierda: todas las cajas completas. Derecha: despliegue de las 6 caras de una caja.';
+
+        svg += `<text x="200" y="26" text-anchor="middle" font-size="12" font-weight="bold" fill="#4c1d95">Volumen: ${count}${volTerm} = ${fmt(volTot)}</text>`;
+        const w = Math.min(82, 26 + x * 8);
+        const h = Math.min(64, 22 + y * 6);
+        const dx = Math.min(34, 12 + prof * 3.2);
+        const dy = Math.min(24, 8 + prof * 2.2);
+        const cols = count <= 2 ? count : 2;
+        for (let i = 0; i < count; i++) {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const bx = cols === 1 ? 150 : 65 + col * 145;
+          const by = count <= 2 ? 145 : 95 + row * 125;
+          svg += drawBox(bx, by, w, h, dx, dy, '#bfdbfe', '#93c5fd', '#a7f3d0', '#1e3a8a', 'xy', usarZ ? 'xz' : 'xy');
+        }
+
+        svg += `<line x1="395" y1="18" x2="395" y2="322" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1.5"/>`;
+        svg += `<text x="588" y="26" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">Área 1 caja: ${areaFormula} = ${fmt(area1)}</text>`;
+
+        const sq = Math.min(54, 22 + y * 5);
+        const sz = Math.min(54, 22 + prof * 5);
+        const rx = Math.min(96, 26 + x * 10);
+        const startX = 425;
+        const midY = 160 - sq / 2;
+        // 2 caras laterales (y²) o (yz)
+        svg += `<rect x="${startX}" y="${midY}" width="${sz}" height="${sq}" fill="#a7f3d0" stroke="#065f46" stroke-width="2" rx="3"/>`;
+        svg += `<text x="${startX + sz/2}" y="${midY + sq/2 + 4}" text-anchor="middle" font-size="10" font-weight="bold" fill="#065f46">${usarZ ? 'yz' : 'y²'}</text>`;
+        svg += `<rect x="${startX + sz + 8}" y="${midY}" width="${sz}" height="${sq}" fill="#a7f3d0" stroke="#065f46" stroke-width="2" rx="3"/>`;
+        svg += `<text x="${startX + sz + 8 + sz/2}" y="${midY + sq/2 + 4}" text-anchor="middle" font-size="10" font-weight="bold" fill="#065f46">${usarZ ? 'yz' : 'y²'}</text>`;
+        svg += `<text x="${startX + sz + 4}" y="${midY + sq + 18}" text-anchor="middle" font-size="11" font-weight="bold" fill="#065f46">${usarZ ? '2yz' : '2y²'}</text>`;
+
+        // 4 caras rectangulares
+        const fx = startX + 2 * sz + 30;
+        const fyBase = 55;
+        for (let j = 0; j < 4; j++) {
+          const isXZ = usarZ && j >= 2;
+          const ry = fyBase + j * 58;
+          svg += `<rect x="${fx}" y="${ry}" width="${rx}" height="46" fill="${isXZ ? '#ddd6fe' : '#bfdbfe'}" stroke="${isXZ ? '#5b21b6' : '#1d4ed8'}" stroke-width="2" rx="3"/>`;
+          svg += `<text x="${fx + rx/2}" y="${ry + 27}" text-anchor="middle" font-size="10" font-weight="bold" fill="${isXZ ? '#4c1d95' : '#1e3a8a'}">${isXZ ? 'xz' : 'xy'}</text>`;
+        }
+        svg += `<text x="${fx + rx/2}" y="305" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">${usarZ ? '2xy + 2xz' : '4xy'}</text>`;
+      }
+
+      mainSvg.innerHTML = svg;
+    }
+
+    modeSelect.addEventListener('change', () => {
+      state.mode = modeSelect.value;
+      buildControls();
+      render();
+    });
+
+    buildControls();
+    render();
+  </script>
+</body>
+</html>

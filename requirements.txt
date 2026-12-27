@@ -1,0 +1,9 @@
+streamlit
+sympy
+numpy
+pandas
+openpyxl
+matplotlib
+plotly
+pypdf
+python-docx
