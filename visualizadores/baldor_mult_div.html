@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/mathlive"></script>
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; }
     .chalkboard {
@@ -33,6 +34,32 @@
     }
     .line-green { border-bottom: 2.5px solid #4ade80; }
     .line-white { border-bottom: 2px solid #cbd5e1; }
+    math-field {
+      display: block;
+      width: 100%;
+      font-size: 1.15rem;
+      padding: 6px 10px;
+      border-radius: 0.5rem;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    math-field:focus-within {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    .key-btn {
+      padding: 4px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #f8fafc;
+      font-family: 'Times New Roman', serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .key-btn:hover { background: #e2e8f0; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 p-3">
@@ -54,24 +81,40 @@
                class="w-full mt-1 text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50" />
       </div>
 
+<!-- Barra rápida estilo Symbolab -->
+      <div class="flex flex-wrap gap-1.5 items-center bg-slate-100 p-2 rounded-lg border border-slate-200">
+        <span class="text-[11px] font-bold text-slate-500 mr-1">Teclado rápido:</span>
+        <button type="button" class="key-btn" onclick="ins('^2')">□²</button>
+        <button type="button" class="key-btn" onclick="ins('^3')">□³</button>
+        <button type="button" class="key-btn" onclick="ins('^{#0}')">x<sup>□</sup></button>
+        <button type="button" class="key-btn" onclick="ins('\\frac{#0}{#1}')">
+          <span class="frac" style="font-size:0.75em;"><span class="num">□</span><span class="den">□</span></span>
+        </button>
+        <button type="button" class="key-btn" onclick="ins('a')">a</button>
+        <button type="button" class="key-btn" onclick="ins('b')">b</button>
+        <button type="button" class="key-btn" onclick="ins('x')">x</button>
+        <button type="button" class="key-btn" onclick="ins('y')">y</button>
+        <button type="button" class="key-btn" onclick="ins('z')">z</button>
+        <button type="button" class="key-btn" onclick="ins('+')">+</button>
+        <button type="button" class="key-btn" onclick="ins('-')">−</button>
+        <button type="button" class="key-btn" onclick="ins('(#0)')">(□)</button>
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
         <div class="md:col-span-5">
           <label id="lblA" class="text-xs font-bold text-blue-700">Multiplicando (A):</label>
-          <input id="inputA" type="text" value="3a^3*b + 2a^2 + 2ab - 3"
-                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+          <math-field id="inputA" virtual-keyboard-mode="manual">3a^{3}b + 2a^{2} + 2ab - 3</math-field>
         </div>
         <div class="md:col-span-5">
           <label id="lblB" class="text-xs font-bold text-amber-700">Multiplicador (B):</label>
-          <input id="inputB" type="text" value="a + 3"
-                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+          <math-field id="inputB" virtual-keyboard-mode="manual">a + 3</math-field>
         </div>
         <div class="md:col-span-2">
-          <button id="btnResolver" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-3 py-1.5 rounded-lg">
+          <button id="btnResolver" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-3 py-2 rounded-lg">
             Acomodar
           </button>
         </div>
-      </div>
-      <div class="text-[11px] text-slate-500">
+      </div>      <div class="text-[11px] text-slate-500">
         Soporta múltiples letras (ej: <code>3a^3*b + 2a^2 + 2ab - 3</code>, <code>x^3*y^2*z + 2xy</code>) y fracciones (<code>1/2*a - 1/3*b</code>).
       </div>
     </div>
@@ -224,6 +267,61 @@
       return keys.map((k, i) => fmtTerm(map.get(k), k, i > 0)).join(' ');
     }
 
+    let ultimoResultadoPlain = '';
+
+    function polyToPlain(map, mainVar) {
+      const keys = sortKeys(map.keys(), mainVar);
+      if (keys.length === 0) return '0';
+      return keys.map((k, i) => {
+        const c = map.get(k);
+        const sign = c.isNeg() ? '-' : (i > 0 ? '+' : '');
+        const ac = c.abs();
+        const hasVars = k !== '';
+        const cStr = (!hasVars || ac.n !== 1n || ac.d !== 1n)
+          ? (ac.d === 1n ? `${ac.n}` : `${ac.n}/${ac.d}`)
+          : '';
+        const vars = keyToVars(k);
+        const vStr = Object.keys(vars).sort().map(v => vars[v] === 1 ? v : `${v}^${vars[v]}`).join('*');
+        return `${sign}${cStr}${vStr ? (cStr ? '*' : '') + vStr : ''}`;
+      }).join('');
+    }
+
+    function continuarConResultado(nuevoModo, divisorDefecto = '') {
+      if (!ultimoResultadoPlain) return;
+      document.getElementById('modoSelect').value = nuevoModo;
+      document.getElementById('inputA').value = plainToLatex(ultimoResultadoPlain);
+      document.getElementById('inputB').value = divisorDefecto ? plainToLatex(divisorDefecto) : '';
+      const enun = document.getElementById('enunciado');
+      if (enun) {
+        enun.value = nuevoModo === 'division'
+          ? `Paso siguiente: dividir (${ultimoResultadoPlain}) entre (${divisorDefecto || '...'}).`
+          : `Paso siguiente: multiplicar (${ultimoResultadoPlain}) por (${divisorDefecto || '...'}).`;
+      }
+      actualizarLabels();
+      if (divisorDefecto) resolver();
+      else document.getElementById('inputB').focus();
+    }
+
+    function htmlBarraContinuar() {
+      return `
+        <div class="border-t border-slate-700 pt-3 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-300 mr-1">Continuar con este resultado:</span>
+          <button type="button" onclick="continuarConResultado('division', '2')"
+            class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+            ÷ 2 (ej. área triángulo)
+          </button>
+          <button type="button" onclick="continuarConResultado('division', '')"
+            class="bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+            ➗ Dividir entre…
+          </button>
+          <button type="button" onclick="continuarConResultado('multiplicacion', '')"
+            class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+            ✖️ Multiplicar por…
+          </button>
+        </div>
+      `;
+    }
+
     function renderMult(strA, strB) {
       const A = parsePoly(strA);
       const B = parsePoly(strB);
@@ -274,18 +372,20 @@
         </tr>
       `).join('');
 
+      ultimoResultadoPlain = polyToPlain(total, mainVar);
+
       document.getElementById('board').innerHTML = `
         <div class="text-xs text-slate-300 mb-1">
           Ordenado en forma descendente respecto a la letra principal <span class="text-amber-300 font-bold">${mainVar}</span>:
         </div>
         <table class="text-lg">
           <tr>
-            <td class="pr-4 text-xs text-slate-400">Multiplicando:</td>
-            <td colspan="${cols.length}" class="text-right text-amber-300 font-bold pb-1">${fmtPolyInline(A, mainVar)}</td>
+            <td class="pr-4 text-xs text-slate-400 whitespace-nowrap">Multiplicando:</td>
+            <td colspan="${cols.length}" class="text-left text-amber-300 font-bold pb-1 whitespace-nowrap">${fmtPolyInline(A, mainVar)}</td>
           </tr>
           <tr class="line-green">
-            <td class="pr-4 text-xs text-slate-400">Multiplicador:</td>
-            <td colspan="${cols.length}" class="text-right text-sky-300 font-bold pb-2">×  ${fmtPolyInline(B, mainVar)}</td>
+            <td class="pr-4 text-xs text-slate-400 whitespace-nowrap">Multiplicador:</td>
+            <td colspan="${cols.length}" class="text-left text-sky-300 font-bold pb-2 whitespace-nowrap">×  ${fmtPolyInline(B, mainVar)}</td>
           </tr>
           ${rowsHtml}
           <tr class="border-t-2 border-emerald-400">
@@ -299,6 +399,7 @@
             ${aux.map(a => `<div class="bg-slate-800/70 rounded px-2.5 py-1">${a}</div>`).join('')}
           </div>
         </div>
+        ${htmlBarraContinuar()}
       `;
     }
 
@@ -405,6 +506,8 @@ function renderDiv(strA, strB) {
         </div>
       `).join('');
 
+      ultimoResultadoPlain = polyToPlain(cociente, mainVar);
+
       document.getElementById('board').innerHTML = `
         <div class="text-xs text-slate-300 mb-2">
           División ordenada respecto a la letra principal <span class="text-amber-300 font-bold">${mainVar}</span> (alineada por columnas de términos semejantes).
@@ -426,6 +529,7 @@ function renderDiv(strA, strB) {
           <div class="text-xs uppercase tracking-wider text-amber-300 font-bold">Cálculos realizados</div>
           ${calcHtml}
         </div>
+        ${htmlBarraContinuar()}
       `;
     }
 
@@ -435,11 +539,46 @@ function renderDiv(strA, strB) {
       document.getElementById('lblB').textContent = esMult ? 'Multiplicador (B):' : 'Divisor (D):';
     }
 
+    let activeField = document.getElementById('inputA');
+    document.getElementById('inputA').addEventListener('focusin', () => activeField = document.getElementById('inputA'));
+    document.getElementById('inputB').addEventListener('focusin', () => activeField = document.getElementById('inputB'));
+
+    function ins(latexSnippet) {
+      if (!activeField) activeField = document.getElementById('inputA');
+      activeField.focus();
+      activeField.executeCommand(['insert', latexSnippet]);
+    }
+
+    // Convierte LaTeX de MathLive -> sintaxis que ya entiende parsePoly()
+    function latexToPlain(latex) {
+      return (latex || '')
+        .replace(/\\left|\\right/g, '')
+        .replace(/\\cdot|\\times/g, '*')
+        .replace(/−/g, '-')
+        .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
+        .replace(/\^\{([^{}]+)\}/g, '^$1')
+        .replace(/\{|\}/g, '')
+        .replace(/\s+/g, '');
+    }
+
+    function plainToLatex(s) {
+      return (s || '')
+        .replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}')
+        .replace(/\*/g, '')
+        .replace(/\^(-?\d+)/g, '^{$1}');
+    }
+
     function resolver() {
       actualizarLabels();
       const modo = document.getElementById('modoSelect').value;
-      const a = document.getElementById('inputA').value;
-      const b = document.getElementById('inputB').value;
+      const a = latexToPlain(document.getElementById('inputA').value);
+      const b = latexToPlain(document.getElementById('inputB').value);
+      const enun = document.getElementById('enunciado');
+      if (enun && (!enun.value.trim() || enun.value.startsWith('Multiplicar ') || enun.value.startsWith('Dividir '))) {
+        enun.value = modo === 'multiplicacion'
+          ? `Multiplicar (${a}) por (${b}).`
+          : `Dividir (${a}) entre (${b}).`;
+      }
       try {
         if (modo === 'multiplicacion') renderMult(a, b);
         else renderDiv(a, b);
@@ -448,16 +587,27 @@ function renderDiv(strA, strB) {
       }
     }
 
-    if (window.BALDOR_MD_INIT) {
-      if (window.BALDOR_MD_INIT.modo) document.getElementById('modoSelect').value = window.BALDOR_MD_INIT.modo;
-      if (window.BALDOR_MD_INIT.A) document.getElementById('inputA').value = window.BALDOR_MD_INIT.A;
-      if (window.BALDOR_MD_INIT.B) document.getElementById('inputB').value = window.BALDOR_MD_INIT.B;
-      if (window.BALDOR_MD_INIT.enunciado) document.getElementById('enunciado').value = window.BALDOR_MD_INIT.enunciado;
-    }
-
     document.getElementById('modoSelect').addEventListener('change', resolver);
     document.getElementById('btnResolver').addEventListener('click', resolver);
-    resolver();
+
+    // Esperar a que MathLive termine de inicializar <math-field>
+    function iniciarConDatos() {
+      const fA = document.getElementById('inputA');
+      const fB = document.getElementById('inputB');
+      if (window.BALDOR_MD_INIT) {
+        if (window.BALDOR_MD_INIT.modo) document.getElementById('modoSelect').value = window.BALDOR_MD_INIT.modo;
+        if (window.BALDOR_MD_INIT.A) fA.value = plainToLatex(window.BALDOR_MD_INIT.A);
+        if (window.BALDOR_MD_INIT.B) fB.value = plainToLatex(window.BALDOR_MD_INIT.B);
+        if (window.BALDOR_MD_INIT.enunciado) document.getElementById('enunciado').value = window.BALDOR_MD_INIT.enunciado;
+      }
+      resolver();
+    }
+
+    if (window.customElements && customElements.whenDefined) {
+      customElements.whenDefined('math-field').then(iniciarConDatos);
+    } else {
+      iniciarConDatos();
+    }
   </script>
 </body>
 </html>

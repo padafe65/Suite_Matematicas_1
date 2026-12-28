@@ -96,5 +96,12 @@
     "tipo": "division",
     "A": "x^2 + 7x + 12",
     "B": "x + 3"
+  },
+  {
+    "titulo": "15. [Mult · Vida real] Área de baldosa en forma de triángulo rectángulo",
+    "enunciado": "Un triángulo rectàngulo tiene como base el polinomio (6x^3y^2 - 12xy^3 + 14) y su altura es: (3xy^2 + 3). Calcula el polinomio que representa su area (recuerda que el área de un triángulo es b*h/2).",
+    "tipo": "multiplicacion",
+    "A": "6x^3y^2 - 12xy^3 + 14",
+    "B": "3xy^2 + 3"
   }
 ]
