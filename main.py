@@ -6,6 +6,7 @@ from modulos.eje_variacional import (
     g8_polinomios_operaciones,
     g8_polinomios_mult_div,
     g8_productos_notables,
+    g8_cocientes_notables,
 )
 from modulos.eje_aritmetico import g8_polinomios_aritmeticos
 
@@ -70,7 +71,8 @@ if eje == "Variacional / Algebraico":
                 "1. Álgebra Básica (Términos y Geometría)",
                 "2. Suma y Resta de Polinomios (Baldor)",
                 "3. Multiplicación y División de Polinomios (Baldor)",
-                "4. Productos Notables (Demostración Geométrica)"
+                "4. Productos Notables (Demostración Geométrica)",
+                "5. Cocientes Notables (Baldor)"
             ]
         )
         if tema.startswith("1."):
@@ -79,8 +81,10 @@ if eje == "Variacional / Algebraico":
             g8_polinomios_operaciones.render()
         elif tema.startswith("3."):
             g8_polinomios_mult_div.render()
-        else:
+        elif tema.startswith("4."):
             g8_productos_notables.render()
+        else:
+            g8_cocientes_notables.render()
     elif grado == "9.º":
         st.title("Eje Variacional · Grado 9.º")
         st.info("Aquí cargaremos los módulos de 9.º (Sistemas 2×2, Función lineal/cuadrática, etc.).")

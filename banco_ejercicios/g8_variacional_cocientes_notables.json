@@ -1,0 +1,82 @@
+[
+  {
+    "titulo": "1. [Caso 1A] Diferencia de cuadrados ÷ suma",
+    "enunciado": "Halla el cociente notable de (x^2 - 9) ÷ (x + 3).",
+    "caso": "dif_cuad_suma",
+    "a": "x",
+    "b": "3",
+    "n": 2
+  },
+  {
+    "titulo": "2. [Caso 1B] Diferencia de cuadrados ÷ diferencia",
+    "enunciado": "Halla el cociente notable de (4x^2 - 25y^2) ÷ (2x - 5y).",
+    "caso": "dif_cuad_resta",
+    "a": "2x",
+    "b": "5y",
+    "n": 2
+  },
+  {
+    "titulo": "3. [Caso 2] Suma de cubos ÷ suma",
+    "enunciado": "Desarrolla el cociente notable (x^3 + 8) ÷ (x + 2).",
+    "caso": "suma_cubos",
+    "a": "x",
+    "b": "2",
+    "n": 3
+  },
+  {
+    "titulo": "4. [Caso 3] Diferencia de cubos con coeficientes",
+    "enunciado": "Desarrolla el cociente notable (x^3 - 8y^6) ÷ (x - 2y^2).",
+    "caso": "dif_cubos",
+    "a": "x",
+    "b": "2y^2",
+    "n": 3
+  },
+  {
+    "titulo": "5. [Caso 4A] Exponente n = 4 (diferencia ÷ diferencia)",
+    "enunciado": "Halla el desarrollo de (x^4 - 16) ÷ (x - 2).",
+    "caso": "general_resta",
+    "a": "x",
+    "b": "2",
+    "n": 4
+  },
+  {
+    "titulo": "6. [Caso 4B] Exponente n = 5 impar (suma ÷ suma)",
+    "enunciado": "Halla el desarrollo de (a^5 + b^5) ÷ (a + b).",
+    "caso": "general_suma_impar",
+    "a": "a",
+    "b": "b",
+    "n": 5
+  },
+  {
+    "titulo": "7. [Caso 4C] Exponente n = 4 par (diferencia ÷ suma)",
+    "enunciado": "Halla el desarrollo de (x^4 - 81) ÷ (x + 3).",
+    "caso": "general_resta_par",
+    "a": "x",
+    "b": "3",
+    "n": 4
+  },
+  {
+    "titulo": "8. [No exacto · Residuo] Suma sobre resta",
+    "enunciado": "Comprueba con el Teorema del Residuo por qué (x^3 + 8) ÷ (x - 2) NO es un cociente notable.",
+    "caso": "no_exacto",
+    "a": "x",
+    "b": "2",
+    "n": 3
+  },
+  {
+    "titulo": "9. [Vida real] Altura de un terreno rectangular",
+    "enunciado": "Un terreno tiene área (x^2 - 16) m² y su frente mide (x + 4) m. Halla la expresión de su fondo.",
+    "caso": "dif_cuad_suma",
+    "a": "x",
+    "b": "4",
+    "n": 2
+  },
+  {
+    "titulo": "10. [Vida real] Dimensiones de un empaque cúbico recortado",
+    "enunciado": "Al cortar un cubo de lado a y quitarle una esquina cúbica de lado b, el volumen restante (a^3 - b^3) se empaca en cajas de altura (a - b). ¿Cuál es el área de la base?",
+    "caso": "dif_cubos",
+    "a": "a",
+    "b": "b",
+    "n": 3
+  }
+]

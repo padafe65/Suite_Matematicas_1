@@ -4,20 +4,39 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/mathlive"></script>
   <style>
     body { font-family: 'Inter', system-ui, sans-serif; }
     .chip { cursor: grab; user-select: none; }
     .chip:active { cursor: grabbing; }
     .dropzone.over { background-color: #dbeafe; border-color: #2563eb; }
+    math-field {
+      display: block;
+      width: 100%;
+      font-size: 1.05rem;
+      padding: 6px 10px;
+      border-radius: 0.5rem;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      margin-top: 4px;
+    }
+    math-field:focus-within {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    .key-btn { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+    .key-btn:hover { background: #e2e8f0; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 p-3">
-  <div class="max-w-5xl mx-auto space-y-3">
+  <div class="max-w-6xl mx-auto space-y-3">
 
     <!-- Enunciado y selector -->
     <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-bold text-slate-800">Tablero Interactivo · Estilo Baldor (Arrastrar y Ordenar)</h2>
+        <h2 class="text-base font-bold text-slate-800">Tablero Interactivo · Estilo Baldor (Multivariable · Arrastrar y Ordenar)</h2>
         <select id="opSelect" class="text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
           <option value="suma">Suma: A + B + C</option>
           <option value="resta">Resta: A − B</option>
@@ -32,26 +51,24 @@
                class="w-full mt-1 text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50" />
       </div>
 
+      <!-- TECLADO_RAPIDO -->
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="text-xs font-bold text-blue-700">Polinomio A:</label>
-          <input id="polyA" type="text" value="x^3 - 5x^2 + 4x"
-                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+          <math-field id="polyA" virtual-keyboard-mode="manual">x^{3}y^{2} - 5x^{2} + 4xy^{5}</math-field>
         </div>
         <div>
           <label class="text-xs font-bold text-amber-700">Polinomio B:</label>
-          <input id="polyB" type="text" value="6x^2 - 6x + 3"
-                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+          <math-field id="polyB" virtual-keyboard-mode="manual">6x^{2} - 6xy^{2} + \frac{3}{2}</math-field>
         </div>
         <div id="wrapC">
           <label class="text-xs font-bold text-violet-700">Polinomio C:</label>
-          <input id="polyC" type="text" value="8x^2 + 8x - 3"
-                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+          <math-field id="polyC" virtual-keyboard-mode="manual">8x^{2} + 8x - 3</math-field>
         </div>
         <div id="wrapD">
           <label class="text-xs font-bold text-emerald-700">Polinomio D:</label>
-          <input id="polyD" type="text" value="2x^3 - 16x^2 + 5x + 12"
-                 class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+          <math-field id="polyD" virtual-keyboard-mode="manual">2x^{3} - 16x^{2} + 5x + 12</math-field>
         </div>
       </div>
 
@@ -71,28 +88,12 @@
     <!-- Bandeja de fichas -->
     <div id="poolsBox" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2"></div>
 
-    <!-- Tabla de columnas semejantes -->
+    <!-- Tabla dinámica de columnas semejantes -->
     <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
       <table class="w-full text-center border-collapse">
-        <thead>
-          <tr class="text-sm font-bold text-slate-700 border-b border-slate-200">
-            <th class="p-2 w-24 text-left">Polinomio</th>
-            <th class="p-2">x³</th>
-            <th class="p-2">x²</th>
-            <th class="p-2">x</th>
-            <th class="p-2">Independiente (#)</th>
-          </tr>
-        </thead>
+        <thead id="tableHead"></thead>
         <tbody id="tableBody"></tbody>
-        <tfoot>
-          <tr class="bg-emerald-50 font-mono font-bold text-emerald-900 border-t-2 border-slate-800">
-            <td class="p-2 text-left text-xs font-bold text-emerald-800">Resultado</td>
-            <td id="res3" class="p-2">—</td>
-            <td id="res2" class="p-2">—</td>
-            <td id="res1" class="p-2">—</td>
-            <td id="res0" class="p-2">—</td>
-          </tr>
-        </tfoot>
+        <tfoot id="tableFoot"></tfoot>
       </table>
       <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
         <span id="msg" class="text-xs text-slate-500">Arrastra las fichas o pulsa "Auto-ordenar" para ver la disposición.</span>
@@ -103,7 +104,82 @@
   </div>
 
   <script>
-    let dragged = null;
+let dragged = null;
+    let currentCols = [];
+    let activeField = null;
+
+    // --- Fracciones exactas con BigInt ---
+    function gcd(a, b) {
+      a = a < 0n ? -a : a; b = b < 0n ? -b : b;
+      while (b !== 0n) { const t = a % b; a = b; b = t; }
+      return a || 1n;
+    }
+    function powBig(base, exp) {
+      let r = 1n;
+      for (let i = 0; i < exp; i++) r *= base;
+      return r;
+    }
+    class Frac {
+      constructor(n, d = 1n) {
+        if (d === 0n) throw new Error("Denominador cero");
+        if (d < 0n) { n = -n; d = -d; }
+        const g = gcd(n, d);
+        this.n = n / g; this.d = d / g;
+      }
+      add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
+      sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
+      mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
+      neg()  { return new Frac(-this.n, this.d); }
+      isZero() { return this.n === 0n; }
+      toStr() { return `${this.n}/${this.d}`; }
+      static fromStr(s) {
+        if (s.includes('/')) {
+          const [a, b] = s.split('/');
+          return new Frac(BigInt(a), BigInt(b));
+        }
+        if (s.includes('.')) {
+          const dec = s.split('.')[1].length;
+          const d = powBig(10n, dec);
+          return new Frac(BigInt(s.replace('.', '')), d);
+        }
+        return new Frac(BigInt(s), 1n);
+      }
+      toHtml(absOnly = false) {
+        const n = absOnly && this.n < 0n ? -this.n : this.n;
+        if (this.d === 1n) return `${n}`;
+        return `<span class="inline-flex flex-col items-center align-middle leading-none text-[0.85em] mx-0.5"><span class="border-b border-current px-1 pb-[1px]">${n}</span><span class="px-1 pt-[1px]">${this.d}</span></span>`;
+      }
+    }
+
+    function ins(latexSnippet) {
+      if (!activeField) activeField = document.getElementById('polyA');
+      activeField.focus();
+      activeField.executeCommand(['insert', latexSnippet]);
+    }
+
+    function latexToPlain(latex) {
+      return (latex || '')
+        .replace(/\\left|\\right/g, '')
+        .replace(/\\cdot|\\times/g, '*')
+        .replace(/−/g, '-')
+        // Fracciones con/sin llaves (permitiendo signo negativo en el numerador, ej: \frac{-7}{2})
+        .replace(/\\d?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '($1/$2)')
+        .replace(/\\d?frac\s*\{([^{}]+)\}\s*([0-9a-zA-Z])/g, '($1/$2)')
+        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*\{([^{}]+)\}/g, '($1/$2)')
+        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*([0-9a-zA-Z])/g, '($1/$2)')
+        .replace(/\^\{([^{}]+)\}/g, '^($1)')
+        .replace(/\^(-?[0-9a-zA-Z])/g, '^($1)')
+        .replace(/\{|\}/g, '')
+        .replace(/\s+/g, '');
+    }
+
+    function plainToLatex(s) {
+      return (s || '')
+        .replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}')
+        .replace(/\*/g, '')
+        .replace(/\^\(([^)]+)\)/g, '^{$1}')
+        .replace(/\^(-?[0-9a-zA-Z]+)/g, '^{$1}');
+    }
 
     const ROW_META = {
       A: { label: 'A', color: 'bg-blue-100 text-blue-900 border-blue-300', text: 'text-blue-700' },
@@ -119,41 +195,93 @@
       d_menos_abc: { rows: ['D', 'A', 'B', 'C'], negRows: ['A', 'B', 'C'], enunciado: 'Restar la suma (A + B + C) de D → D − A − B − C.' },
     };
 
-    function parsePoly(str) {
-      const clean = (str || '').replace(/\s+/g, '').replace(/−/g, '-').replace(/\*\*/g, '^');
-      const parts = clean.match(/[+-]?[^+-]+/g) || [];
+    // Separa términos respetando + y - dentro de paréntesis (como (-7/2) o ^(n+1))
+    function splitTerms(str) {
+      const terms = [];
+      let cur = '';
+      let depth = 0;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === '(') depth++;
+        else if (ch === ')') depth = Math.max(0, depth - 1);
+        if ((ch === '+' || ch === '-') && depth === 0 && cur.length > 0) {
+          terms.push(cur);
+          cur = ch;
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.length > 0) terms.push(cur);
+      return terms;
+    }
+
+    function parsePoly(latexStr) {
+      const clean = latexToPlain(latexStr).replace(/\*\*/g, '^').replace(/\*/g, '');
+      const parts = splitTerms(clean);
       return parts.map(raw => {
-        const m = raw.match(/^([+-]?\d*\.?\d*)?(x(?:\^(\d+))?)?$/i);
-        if (!m) return null;
-        const coefStr = m[1];
-        const hasX = Boolean(m[2]);
-        const deg = hasX ? (m[3] ? parseInt(m[3], 10) : 1) : 0;
-        let coef = 1;
-        if (coefStr === '-') coef = -1;
-        else if (coefStr === '+' || coefStr === '' || coefStr === undefined) coef = 1;
-        else coef = parseFloat(coefStr);
-        if (isNaN(coef)) return null;
-        return { coef, deg };
+        let s = raw;
+        let coef = new Frac(1n, 1n);
+
+        // Maneja signos consecutivos al inicio (ej: -(-7/2) -> +7/2)
+        while (s.startsWith('-') || s.startsWith('+')) {
+          if (s.startsWith('-')) coef = coef.neg();
+          s = s.slice(1);
+        }
+        if (!s) return null;
+
+        const partsVar = [];
+        // Soporta: (-7/2), 3^(5), 4/3, 5, x^(2), y^(n+1), z
+        const tokenRe = /\(([+-]?\d+)\/([+-]?\d+)\)|(\d+(?:\.\d+)?)(?:\^\((\d+)\))?|([a-zA-Z])(?:\^\(([^)]+)\))?/g;
+        let m;
+        let matched = false;
+        while ((m = tokenRe.exec(s)) !== null) {
+          matched = true;
+          if (m[1] !== undefined && m[2] !== undefined) {
+            coef = coef.mul(new Frac(BigInt(m[1]), BigInt(m[2])));
+          } else if (m[3] !== undefined) {
+            const baseFrac = Frac.fromStr(m[3]);
+            if (m[4] !== undefined) {
+              const e = parseInt(m[4], 10);
+              coef = coef.mul(new Frac(powBig(baseFrac.n, e), powBig(baseFrac.d, e)));
+            } else {
+              coef = coef.mul(baseFrac);
+            }
+          } else if (m[5] !== undefined) {
+            partsVar.push({ v: m[5], e: m[6] || '1' });
+          }
+        }
+        if (!matched) return null;
+
+        partsVar.sort((a, b) => a.v.localeCompare(b.v));
+        const key = partsVar.map(p => `${p.v}^${p.e}`).join('|');
+        return { coef, key };
       }).filter(Boolean);
     }
 
-    function formatTerm(coef, deg) {
-      const sign = coef >= 0 ? '+' : '−';
-      const abs = Math.abs(coef);
-      if (deg === 0) return `${sign} ${abs}`;
-      const coefPart = abs === 1 ? '' : `${abs}`;
-      const xPart = deg === 1 ? 'x' : deg === 2 ? 'x²' : deg === 3 ? 'x³' : `x^${deg}`;
-      return `${sign} ${coefPart}${xPart}`;
+    function labelFromKey(key) {
+      if (!key) return 'Indep. (#)';
+      return key.split('|').map(p => {
+        const [v, e] = p.split('^');
+        return e === '1' ? v : `${v}<sup>${e}</sup>`;
+      }).join('');
+    }
+
+    function formatTermHtml(fracCoef, key) {
+      const sign = fracCoef.n >= 0n ? '+' : '−';
+      const isOne = (fracCoef.n === 1n || fracCoef.n === -1n) && fracCoef.d === 1n;
+      if (!key) return `${sign} ${fracCoef.toHtml(true)}`;
+      const coefPart = isOne ? '' : fracCoef.toHtml(true);
+      return `${sign} ${coefPart}${labelFromKey(key)}`;
     }
 
     function makeChip(term, row) {
       const div = document.createElement('div');
       div.draggable = true;
       div.dataset.row = row;
-      div.dataset.deg = term.deg;
-      div.dataset.coef = term.coef;
-      div.className = `chip px-3 py-1 rounded-lg border font-mono text-sm font-bold shadow-sm ${ROW_META[row].color}`;
-      div.textContent = formatTerm(term.coef, term.deg);
+      div.dataset.key = term.key;
+      div.dataset.coef = term.coef.toStr();
+      div.className = `chip px-3 py-1 rounded-lg border font-mono text-sm font-bold shadow-sm flex items-center ${ROW_META[row].color}`;
+      div.innerHTML = formatTermHtml(term.coef, term.key);
       div.addEventListener('dragstart', () => { dragged = div; });
       return div;
     }
@@ -166,31 +294,35 @@
           e.preventDefault();
           z.classList.remove('over');
           if (!dragged) return;
-          if (dragged.dataset.row !== z.dataset.row || dragged.dataset.deg !== z.dataset.deg) {
-            document.getElementById('msg').textContent = 'Revisa la fila y la columna de grado antes de soltar.';
+          if (dragged.dataset.row !== z.dataset.row || dragged.dataset.key !== z.dataset.key) {
+            document.getElementById('msg').textContent = 'Revisa la fila y la columna de términos semejantes antes de soltar.';
             return;
           }
           z.appendChild(dragged);
-          document.getElementById('msg').textContent = '¡Correcto! Término ubicado en su columna.';
+          document.getElementById('msg').textContent = '¡Correcto! Término ubicado en su columna semejante.';
           calcular();
         });
       });
     }
 
     function calcular() {
-      const sums = { 3: 0, 2: 0, 1: 0, 0: 0 };
+      const sums = {};
+      currentCols.forEach(k => sums[k] = new Frac(0n, 1n));
+
       document.querySelectorAll('.dropzone .chip').forEach(ch => {
-        const d = parseInt(ch.dataset.deg, 10);
-        const c = parseFloat(ch.dataset.coef);
-        if (sums[d] !== undefined) sums[d] += c;
+        const k = ch.dataset.key;
+        const c = Frac.fromStr(ch.dataset.coef);
+        if (sums[k] !== undefined) sums[k] = sums[k].add(c);
       });
+
       const terms = [];
-      [3, 2, 1, 0].forEach(d => {
-        const val = Number(sums[d].toFixed(2));
-        document.getElementById('res' + d).textContent = val === 0 ? '—' : formatTerm(val, d);
-        if (val !== 0) terms.push(formatTerm(val, d));
+      currentCols.forEach((k, idx) => {
+        const val = sums[k];
+        const cell = document.getElementById('res_' + idx);
+        if (cell) cell.innerHTML = val.isZero() ? '—' : formatTermHtml(val, k);
+        if (!val.isZero()) terms.push(formatTermHtml(val, k));
       });
-      document.getElementById('finalPoly').textContent =
+      document.getElementById('finalPoly').innerHTML =
         terms.length ? `Total: ${terms.join(' ').replace(/^\+\s/, '')}` : 'Total: 0';
     }
 
@@ -206,7 +338,20 @@
         document.getElementById('enunciado').value = cfg.enunciado;
       }
 
-      // Bandejas de fichas
+      const allTermsByRow = {};
+      const keySet = new Set();
+      cfg.rows.forEach(r => {
+        const ts = parsePoly(document.getElementById('poly' + r).value);
+        allTermsByRow[r] = ts;
+        ts.forEach(t => keySet.add(t.key));
+      });
+
+      currentCols = Array.from(keySet).sort((a, b) => {
+        if (!a) return 1;
+        if (!b) return -1;
+        return a.localeCompare(b);
+      });
+
       const poolsBox = document.getElementById('poolsBox');
       poolsBox.innerHTML = `<div class="text-xs font-bold text-slate-600">Arrastra cada ficha a su columna correspondiente:</div>`;
       cfg.rows.forEach(r => {
@@ -215,22 +360,32 @@
         rowDiv.innerHTML = `<span class="text-xs font-bold ${ROW_META[r].text} w-16">Fila ${r}:</span><div id="pool${r}" class="flex flex-wrap gap-2 min-h-[34px]"></div>`;
         poolsBox.appendChild(rowDiv);
         const poolEl = rowDiv.querySelector(`#pool${r}`);
-        parsePoly(document.getElementById('poly' + r).value).forEach(t => poolEl.appendChild(makeChip(t, r)));
+        allTermsByRow[r].forEach(t => poolEl.appendChild(makeChip(t, r)));
       });
 
-      // Filas de la tabla
-      const tbody = document.getElementById('tableBody');
-      tbody.innerHTML = '';
-      cfg.rows.forEach(r => {
+      document.getElementById('tableHead').innerHTML = `
+        <tr class="text-sm font-bold text-slate-700 border-b border-slate-200">
+          <th class="p-2 w-24 text-left">Polinomio</th>
+          ${currentCols.map(k => `<th class="p-2 whitespace-nowrap font-mono">${labelFromKey(k)}</th>`).join('')}
+        </tr>
+      `;
+
+      document.getElementById('tableBody').innerHTML = cfg.rows.map(r => {
         const isNeg = cfg.negRows.includes(r);
-        const tr = document.createElement('tr');
-        tr.className = 'border-b border-slate-100';
-        tr.innerHTML = `
-          <td class="p-2 text-left text-xs font-bold ${ROW_META[r].text}">${isNeg ? '− ' : '+ '}${r}</td>
-          ${[3, 2, 1, 0].map(d => `<td class="p-1.5"><div data-row="${r}" data-deg="${d}" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex flex-wrap items-center justify-center gap-1 p-1"></div></td>`).join('')}
+        return `
+          <tr class="border-b border-slate-100">
+            <td class="p-2 text-left text-xs font-bold ${ROW_META[r].text}">${isNeg ? '− ' : '+ '}${r}</td>
+            ${currentCols.map(k => `<td class="p-1.5"><div data-row="${r}" data-key="${k}" class="dropzone min-h-[40px] rounded-lg border-2 border-dashed border-slate-300 flex flex-wrap items-center justify-center gap-1 p-1"></div></td>`).join('')}
+          </tr>
         `;
-        tbody.appendChild(tr);
-      });
+      }).join('');
+
+      document.getElementById('tableFoot').innerHTML = `
+        <tr class="bg-emerald-50 font-mono font-bold text-emerald-900 border-t-2 border-slate-800">
+          <td class="p-2 text-left text-xs font-bold text-emerald-800">Resultado</td>
+          ${currentCols.map((_, idx) => `<td id="res_${idx}" class="p-2 whitespace-nowrap">—</td>`).join('')}
+        </tr>
+      `;
 
       bindDropzones();
       calcular();
@@ -238,7 +393,7 @@
 
     function autoOrdenar() {
       document.querySelectorAll('#poolsBox .chip').forEach(ch => {
-        const z = document.querySelector(`.dropzone[data-row="${ch.dataset.row}"][data-deg="${ch.dataset.deg}"]`);
+        const z = document.querySelector(`.dropzone[data-row="${ch.dataset.row}"][data-key="${ch.dataset.key}"]`);
         if (z) z.appendChild(ch);
       });
       calcular();
@@ -248,9 +403,9 @@
       const cfg = OP_CONFIG[document.getElementById('opSelect').value];
       cfg.negRows.forEach(r => {
         document.querySelectorAll(`.chip[data-row="${r}"]`).forEach(ch => {
-          const nuevo = -parseFloat(ch.dataset.coef);
-          ch.dataset.coef = nuevo;
-          ch.textContent = formatTerm(nuevo, parseInt(ch.dataset.deg, 10));
+          const nuevo = Frac.fromStr(ch.dataset.coef).neg();
+          ch.dataset.coef = nuevo.toStr();
+          ch.innerHTML = formatTermHtml(nuevo, ch.dataset.key);
           ch.classList.add('bg-rose-100', 'border-rose-300', 'text-rose-900');
         });
       });
@@ -258,26 +413,39 @@
       calcular();
     }
 
-    // Cargar datos enviados desde la Pestaña 3 (si existen)
-    if (window.BALDOR_INIT) {
-      const d = window.BALDOR_INIT;
-      if (d.op && OP_CONFIG[d.op]) document.getElementById('opSelect').value = d.op;
-      if (d.A !== undefined) document.getElementById('polyA').value = d.A;
-      if (d.B !== undefined) document.getElementById('polyB').value = d.B;
-      if (d.C !== undefined) document.getElementById('polyC').value = d.C;
-      if (d.D !== undefined) document.getElementById('polyD').value = d.D;
-      document.getElementById('enunciado').value = OP_CONFIG[document.getElementById('opSelect').value].enunciado;
+    function initApp() {
+      ['polyA', 'polyB', 'polyC', 'polyD'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('focusin', () => activeField = el);
+      });
+      activeField = document.getElementById('polyA');
+
+      if (window.BALDOR_INIT) {
+        const d = window.BALDOR_INIT;
+        if (d.op && OP_CONFIG[d.op]) document.getElementById('opSelect').value = d.op;
+        if (d.A !== undefined) document.getElementById('polyA').value = plainToLatex(d.A);
+        if (d.B !== undefined) document.getElementById('polyB').value = plainToLatex(d.B);
+        if (d.C !== undefined) document.getElementById('polyC').value = plainToLatex(d.C);
+        if (d.D !== undefined) document.getElementById('polyD').value = plainToLatex(d.D);
+        document.getElementById('enunciado').value = OP_CONFIG[document.getElementById('opSelect').value].enunciado;
+      }
+
+      document.getElementById('btnGenerar').addEventListener('click', generar);
+      document.getElementById('btnAutoOrdenar').addEventListener('click', autoOrdenar);
+      document.getElementById('btnSignos').addEventListener('click', aplicarSignos);
+      document.getElementById('opSelect').addEventListener('change', () => {
+        document.getElementById('enunciado').value = OP_CONFIG[document.getElementById('opSelect').value].enunciado;
+        generar();
+      });
+
+      generar();
     }
 
-    document.getElementById('btnGenerar').addEventListener('click', generar);
-    document.getElementById('btnAutoOrdenar').addEventListener('click', autoOrdenar);
-    document.getElementById('btnSignos').addEventListener('click', aplicarSignos);
-    document.getElementById('opSelect').addEventListener('change', () => {
-      document.getElementById('enunciado').value = OP_CONFIG[document.getElementById('opSelect').value].enunciado;
-      generar();
-    });
-
-    generar();
+    if (window.customElements && customElements.whenDefined) {
+      customElements.whenDefined('math-field').then(initApp);
+    } else {
+      initApp();
+    }
   </script>
 </body>
 </html>

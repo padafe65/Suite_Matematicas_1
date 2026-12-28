@@ -9,6 +9,7 @@ from sympy.parsing.sympy_parser import (
     implicit_multiplication_application,
     convert_xor,
 )
+from utils.teclado_matematico import inyectar_teclado_rapido
 
 TRANS = standard_transformations + (implicit_multiplication_application, convert_xor)
 
@@ -130,6 +131,19 @@ def render():
 3. Multiplicar ese término por todo el divisor y **restar** el resultado del dividendo (se escribe con signos cambiados).
 4. Repetir con el nuevo resto hasta que sea cero o de grado menor que el divisor.
         """)
+        st.divider()
+        st.subheader("3. Teorema del Residuo (Regla rápida)")
+        st.markdown(r"""
+                El residuo de dividir un polinomio entero y racional $P(x)$ entre un binomio de la forma $(x - r)$ se obtiene **sustituyendo $x$ por $r$** en el polinomio, **sin necesidad de hacer la división larga**:
+                """)
+        st.latex(r"\text{Residuo} = P(r)")
+        st.markdown(r"""
+                * Si el divisor es $(x + r)$, se evalúa en $-r$: $\;\text{Residuo} = P(-r)$.
+                * **Ejemplo:** ¿Cuál es el residuo de dividir $P(x) = x^3 + 2x^2 - x + 5$ entre $(x + 2)$?
+                  Evaluamos en $x = -2$:
+                """)
+        st.latex(r"P(-2) = (-2)^3 + 2(-2)^2 - (-2) + 5 = -8 + 8 + 2 + 5 = 7")
+        st.success("Si el residuo da **0**, la división es **exacta** (y decimos que $x - r$ es un factor de $P(x)$).")
 
     with tab_banco:
         st.subheader("Ejercicios graduados y problemas de la vida real")
@@ -250,6 +264,7 @@ def render():
             html = html_path.read_text(encoding="utf-8")
             payload = json.dumps(st.session_state["baldor_md_data"], ensure_ascii=False)
             html = html.replace("</head>", f"<script>window.BALDOR_MD_INIT = {payload};</script>\n</head>")
+            html = inyectar_teclado_rapido(html)
             components.html(html, height=680, scrolling=True)
         else:
             st.warning("No se encontró el archivo visualizadores/baldor_mult_div.html")

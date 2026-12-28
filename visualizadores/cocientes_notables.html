@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/mathlive"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .chalkboard {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      border-radius: 16px;
+      border: 2px solid #334155;
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      line-height: 1.05;
+      font-size: 0.9em;
+    }
+    .frac .num { border-bottom: 1.8px solid currentColor; padding: 0 5px 1px 5px; }
+    .frac .den { padding: 1px 5px 0 5px; }
+    math-field {
+      display: block;
+      width: 100%;
+      font-size: 1.1rem;
+      padding: 6px 10px;
+      border-radius: 0.5rem;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    math-field:focus-within {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    .key-btn {
+      padding: 4px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #f8fafc;
+      font-family: 'Times New Roman', serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .key-btn:hover { background: #e2e8f0; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 p-3">
+  <div class="max-w-5xl mx-auto space-y-3">
+
+    <!-- Panel de control -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-slate-800">Visualizador · Cocientes Notables (Baldor)</h2>
+        <select id="casoSelect" class="text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5">
+          <option value="dif_cuad_suma">Caso 1A: (a² − b²) ÷ (a + b) = a − b</option>
+          <option value="dif_cuad_resta">Caso 1B: (a² − b²) ÷ (a − b) = a + b</option>
+          <option value="suma_cubos">Caso 2: (a³ + b³) ÷ (a + b) = a² − ab + b²</option>
+          <option value="dif_cubos">Caso 3: (a³ − b³) ÷ (a − b) = a² + ab + b²</option>
+          <option value="general_resta">Caso 4A: (aⁿ − bⁿ) ÷ (a − b)</option>
+          <option value="general_suma_impar">Caso 4B: (aⁿ + bⁿ) ÷ (a + b) (n impar)</option>
+          <option value="general_resta_par">Caso 4C: (aⁿ − bⁿ) ÷ (a + b) (n par)</option>
+          <option value="no_exacto">Caso NO exacto: (aⁿ + bⁿ) ÷ (a − b)</option>
+        </select>
+      </div>
+
+      <!-- Barra rápida estilo Symbolab -->
+      <div class="flex flex-wrap gap-1.5 items-center bg-slate-100 p-2 rounded-lg border border-slate-200">
+        <!-- TECLADO_RAPIDO -->
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-4">
+          <label class="text-xs font-bold text-blue-700">Base a:</label>
+          <math-field id="varA" virtual-keyboard-mode="manual">\frac{3}{2}x^{2}y^{3}</math-field>
+        </div>
+        <div class="md:col-span-4">
+          <label class="text-xs font-bold text-amber-700">Base b:</label>
+          <math-field id="varB" virtual-keyboard-mode="manual">\frac{2}{3}y^{2}</math-field>
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs font-bold text-emerald-700">Exponente n:</label>
+          <input id="expN" type="number" min="2" max="6" value="2" class="w-full mt-1 font-mono text-sm border border-slate-300 rounded-lg px-3 py-2 disabled:bg-slate-100 disabled:text-slate-400" />
+        </div>
+        <div class="md:col-span-2">
+          <button id="btnRender" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-3 py-2 rounded-lg">
+            Desarrollar
+          </button>
+        </div>
+      </div>
+
+      <!-- Radio buttons para alternar vista -->
+      <div class="flex flex-wrap items-center gap-4 pt-1 border-t border-slate-100 text-sm">
+        <span class="text-xs font-bold text-slate-500">Vista de pizarra:</span>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="vistaModo" value="desarrollo" checked class="accent-blue-600" />
+          <span class="font-semibold text-slate-700">Desarrollo paso a paso (con paréntesis e igual)</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+          <input type="radio" name="vistaModo" value="residuo" class="accent-amber-600" />
+          <span class="font-semibold text-slate-700">Comprobar con Teorema del Residuo</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Pizarra algebraica -->
+    <div id="board" class="chalkboard p-5 space-y-4 overflow-x-auto"></div>
+
+    <!-- Parte gráfica (SVG geométrico) -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-sm font-bold text-slate-700">Interpretación geométrica / esquema de exponentes</h3>
+        <span id="geomCaption" class="text-xs text-slate-500"></span>
+      </div>
+      <div id="geomBox" class="flex justify-center overflow-x-auto"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // Fracciones exactas con BigInt
+    function gcd(a, b) {
+      a = a < 0n ? -a : a; b = b < 0n ? -b : b;
+      while (b !== 0n) { const t = a % b; a = b; b = t; }
+      return a || 1n;
+    }
+    function powBig(base, exp) {
+      let r = 1n;
+      for (let i = 0; i < exp; i++) r *= base;
+      return r;
+    }
+    class Frac {
+      constructor(n, d = 1n) {
+        if (d === 0n) throw new Error("Denominador cero");
+        if (d < 0n) { n = -n; d = -d; }
+        const g = gcd(n, d);
+        this.n = n / g; this.d = d / g;
+      }
+      pow(e) { return new Frac(powBig(this.n, e), powBig(this.d, e)); }
+      mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
+      add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
+      sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
+      neg() { return new Frac(-this.n, this.d); }
+      isZero() { return this.n === 0n; }
+      toHtml(absOnly = false) {
+        const n = absOnly && this.n < 0n ? -this.n : this.n;
+        if (this.d === 1n) return `${n}`;
+        return `<span class="frac"><span class="num">${n}</span><span class="den">${this.d}</span></span>`;
+      }
+    }
+
+    function latexToPlain(latex) {
+      return (latex || '')
+        .replace(/\\left|\\right/g, '')
+        .replace(/\\cdot|\\times/g, '*')
+        .replace(/−/g, '-')
+        // Evalúa raíces cuadradas numéricas exactas: \sqrt{4} -> 2, \sqrt4 -> 2
+        .replace(/\\sqrt\s*\{(\d+)\}/g, (_, n) => {
+          const r = Math.sqrt(Number(n));
+          return Number.isInteger(r) ? String(r) : `sqrt(${n})`;
+        })
+        .replace(/\\sqrt\s*(\d+)/g, (_, n) => {
+          const r = Math.sqrt(Number(n));
+          return Number.isInteger(r) ? String(r) : `sqrt(${n})`;
+        })
+        // Fracciones con o sin llaves
+        .replace(/\\d?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '$1/$2')
+        .replace(/\\d?frac\s*\{([^{}]+)\}\s*([0-9a-zA-Z])/g, '$1/$2')
+        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*\{([^{}]+)\}/g, '$1/$2')
+        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*([0-9a-zA-Z])/g, '$1/$2')
+        .replace(/\^\{([^{}]+)\}/g, '^$1')
+        .replace(/\{|\}/g, '')
+        .replace(/\s+/g, '');
+    }
+
+    function plainToLatex(s) {
+      return (s || '')
+        .replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}')
+        .replace(/\*/g, '')
+        .replace(/\^(-?\d+)/g, '^{$1}');
+    }
+
+    // Parsea monomio con fracción y variables en CUALQUIER orden (ej: "3/2x", "x3/2", "x*3/2", "2y^2")
+    function parseMono(raw) {
+      let s = (raw || '').replace(/\s+/g, '').replace(/\*/g, '').replace(/\(/g, '').replace(/\)/g, '');
+      if (!s) return { coef: new Frac(1n, 1n), vars: {} };
+
+      let coef = new Frac(1n, 1n);
+      if (s.startsWith('-')) { coef = new Frac(-1n, 1n); s = s.slice(1); }
+      else if (s.startsWith('+')) { s = s.slice(1); }
+
+      const vars = {};
+      // Lee en cualquier orden: fracciones/números (coeficientes) o letras con exponente (variables)
+      const tokenRe = /(\d+\/\d+|\d+)|([a-zA-Z])(?:\^(-?\d+))?/g;
+      let m;
+      while ((m = tokenRe.exec(s)) !== null) {
+        if (m[1]) {
+          if (m[1].includes('/')) {
+            const [num, den] = m[1].split('/');
+            coef = coef.mul(new Frac(BigInt(num), BigInt(den)));
+          } else {
+            coef = coef.mul(new Frac(BigInt(m[1]), 1n));
+          }
+        } else if (m[2]) {
+          const v = m[2];
+          const e = m[3] ? parseInt(m[3], 10) : 1;
+          vars[v] = (vars[v] || 0) + e;
+          if (vars[v] === 0) delete vars[v];
+        }
+      }
+      return { coef, vars };
+    }
+
+    function powMono(mono, exp) {
+      const vars = {};
+      for (const [k, e] of Object.entries(mono.vars)) {
+        if (e * exp !== 0) vars[k] = e * exp;
+      }
+      return { coef: mono.coef.pow(exp), vars };
+    }
+
+    function mulMono(m1, m2) {
+      const vars = { ...m1.vars };
+      for (const [k, e] of Object.entries(m2.vars)) {
+        vars[k] = (vars[k] || 0) + e;
+        if (vars[k] === 0) delete vars[k];
+      }
+      return { coef: m1.coef.mul(m2.coef), vars };
+    }
+
+    function fmtMonoHtml(mono, absOnly = false) {
+      const keys = Object.keys(mono.vars).sort();
+      const varsHtml = keys.map(k => mono.vars[k] === 1 ? k : `${k}<sup>${mono.vars[k]}</sup>`).join('');
+      const isOne = (mono.coef.n === 1n || mono.coef.n === -1n) && mono.coef.d === 1n;
+      const sign = !absOnly && mono.coef.n < 0n ? '−' : '';
+      if (keys.length === 0) return `${sign}${mono.coef.toHtml(true)}`;
+      if (isOne) return `${sign}${varsHtml}`;
+      return `${sign}${mono.coef.toHtml(true)}${varsHtml}`;
+    }
+
+    function renderGeom(caso, n) {
+      const box = document.getElementById('geomBox');
+      const cap = document.getElementById('geomCaption');
+
+      if (caso === 'dif_cuad_suma' || caso === 'dif_cuad_resta') {
+        cap.textContent = `Área restante (a² − b²) dividida entre la base (a + b) da la altura (a − b), y viceversa.`;
+        box.innerHTML = `
+          <svg width="460" height="190" viewBox="0 0 460 190" class="max-w-full">
+            <rect x="20" y="20" width="130" height="130" fill="#dbeafe" stroke="#2563eb" stroke-width="2" rx="4"/>
+            <rect x="102" y="20" width="48" height="48" fill="#ffffff" stroke="#ef4444" stroke-width="2" stroke-dasharray="5,3"/>
+            <text x="60" y="95" font-size="14" font-weight="bold" fill="#1e40af">a² − b²</text>
+            <text x="118" y="48" font-size="12" font-weight="bold" fill="#dc2626">b²</text>
+            <text x="68" y="170" font-size="12" fill="#334155">Lado = a</text>
+            <text x="172" y="92" font-size="22" font-weight="bold" fill="#475569">=</text>
+            <rect x="208" y="44" width="130" height="82" fill="#bfdbfe" stroke="#2563eb" stroke-width="2"/>
+            <rect x="338" y="44" width="48" height="82" fill="#fde68a" stroke="#d97706" stroke-width="2"/>
+            <text x="248" y="90" font-size="13" font-weight="bold" fill="#1e3a8a">a(a − b)</text>
+            <text x="345" y="90" font-size="11" font-weight="bold" fill="#92400e">b(a−b)</text>
+            <text x="268" y="148" font-size="13" font-weight="bold" fill="#0f172a">Base = a + b</text>
+            <text x="394" y="90" font-size="12" font-weight="bold" fill="#0f172a">a − b</text>
+          </svg>
+        `;
+      } else {
+        cap.textContent = `Esquema de exponentes en los ${n} términos (a baja de ${n - 1} a 0; b sube de 0 a ${n - 1}).`;
+        const w = Math.max(420, n * 78 + 40);
+        const bars = [];
+        for (let k = 0; k < n; k++) {
+          const ea = n - 1 - k, eb = k;
+          const x = 30 + k * 78;
+          const ha = Math.max(6, (ea / Math.max(1, n - 1)) * 75);
+          const hb = Math.max(6, (eb / Math.max(1, n - 1)) * 75);
+          bars.push(`
+            <rect x="${x}" y="${115 - ha}" width="24" height="${ha}" fill="#38bdf8" rx="3"/>
+            <rect x="${x + 28}" y="${115 - hb}" width="24" height="${hb}" fill="#fbbf24" rx="3"/>
+            <text x="${x + 12}" y="${110 - ha}" font-size="11" text-anchor="middle" fill="#0369a1">${ea}</text>
+            <text x="${x + 40}" y="${110 - hb}" font-size="11" text-anchor="middle" fill="#b45309">${eb}</text>
+            <text x="${x + 26}" y="135" font-size="11" font-weight="bold" text-anchor="middle" fill="#334155">T${k + 1}</text>
+          `);
+        }
+        box.innerHTML = `
+          <svg width="${w}" height="155" viewBox="0 0 ${w} 155" class="max-w-full">
+            <line x1="20" y1="115" x2="${w - 20}" y2="115" stroke="#94a3b8" stroke-width="1.5"/>
+            ${bars.join('')}
+            <rect x="30" y="142" width="10" height="10" fill="#38bdf8" rx="2"/>
+            <text x="45" y="151" font-size="11" fill="#334155">Exponente de a</text>
+            <rect x="165" y="142" width="10" height="10" fill="#fbbf24" rx="2"/>
+            <text x="180" y="151" font-size="11" fill="#334155">Exponente de b</text>
+          </svg>
+        `;
+      }
+    }
+
+    let activeField = null;
+    function ins(latexSnippet) {
+      if (!activeField) activeField = document.getElementById('varA');
+      activeField.focus();
+      activeField.executeCommand(['insert', latexSnippet]);
+    }
+
+    function render() {
+      const caso = document.getElementById('casoSelect').value;
+      const vista = document.querySelector('input[name="vistaModo"]:checked').value;
+      const aRaw = latexToPlain(document.getElementById('varA').value) || 'x';
+      const bRaw = latexToPlain(document.getElementById('varB').value) || '2';
+      const expInput = document.getElementById('expN');
+      let n = parseInt(expInput.value, 10) || 2;
+
+      const mA = parseMono(aRaw);
+      const mB = parseMono(bRaw);
+      const aH = fmtMonoHtml(mA);
+      const bH = fmtMonoHtml(mB);
+
+      let numSign = '−', denSign = '−', alterno = false, exacta = true, regla = '';
+
+      if (caso === 'dif_cuad_suma') { n = 2; expInput.value = 2; expInput.disabled = true; numSign = '−'; denSign = '+'; alterno = true; regla = 'Caso 1A · Divisor (+): signos alternos (+, −).'; }
+      else if (caso === 'dif_cuad_resta') { n = 2; expInput.value = 2; expInput.disabled = true; numSign = '−'; denSign = '−'; alterno = false; regla = 'Caso 1B · Divisor (−): todos positivos (+).'; }
+      else if (caso === 'suma_cubos') { n = 3; expInput.value = 3; expInput.disabled = true; numSign = '+'; denSign = '+'; alterno = true; regla = 'Caso 2 · Suma de cubos ÷ suma: n = 3 (impar), signos alternos (+, −, +).'; }
+      else if (caso === 'dif_cubos') { n = 3; expInput.value = 3; expInput.disabled = true; numSign = '−'; denSign = '−'; alterno = false; regla = 'Caso 3 · Diferencia de cubos ÷ diferencia: todos positivos (+, +, +).'; }
+      else if (caso === 'general_resta') { expInput.disabled = false; numSign = '−'; denSign = '−'; alterno = false; regla = `Caso 4A · Exacta para todo n = ${n}: todos positivos (+).`; }
+      else if (caso === 'general_suma_impar') {
+        expInput.disabled = false;
+        if (n % 2 === 0) { n += 1; expInput.value = n; }
+        numSign = '+'; denSign = '+'; alterno = true;
+        regla = `Caso 4B · Exacta para n impar (${n}): signos alternos (+, −, +, ...).`;
+      } else if (caso === 'general_resta_par') {
+        expInput.disabled = false;
+        if (n % 2 !== 0) { n += 1; expInput.value = n; }
+        numSign = '−'; denSign = '+'; alterno = true;
+        regla = `Caso 4C · Exacta para n par (${n}): signos alternos (+, −, +, ...).`;
+      } else {
+        expInput.disabled = false;
+        numSign = '+'; denSign = '−'; exacta = false;
+        regla = `Este caso NO es cociente notable: (aⁿ + bⁿ) ÷ (a − b) nunca es exacto.`;
+      }
+
+      const numOrig = `${fmtMonoHtml(powMono(mA, n))} ${numSign} ${fmtMonoHtml(powMono(mB, n))}`;
+      const denOrig = `${aH} ${denSign} ${bH}`;
+      const numParen = `(${aH})<sup>${n}</sup> ${numSign} (${bH})<sup>${n}</sup>`;
+      const denParen = `(${aH}) ${denSign} (${bH})`;
+
+      if (vista === 'residuo') {
+        const evalNeg = denSign === '+';
+        const bn = powMono(mB, n);
+        const firstTermVal = (evalNeg && n % 2 === 1)
+          ? { coef: bn.coef.neg(), vars: bn.vars }
+          : bn;
+        const residuoCoef = numSign === '+'
+          ? firstTermVal.coef.add(bn.coef)
+          : firstTermVal.coef.sub(bn.coef);
+        const residuo = { coef: residuoCoef, vars: bn.vars };
+        const esCero = residuoCoef.isZero();
+
+        document.getElementById('board').innerHTML = `
+          <div class="text-xs text-amber-300 font-bold uppercase tracking-wider">Teorema del Residuo aplicado</div>
+          <div class="text-sm text-slate-300">
+            Al dividir <span class="text-sky-300">${numOrig}</span> entre <span class="text-sky-300">${denOrig}</span>,
+            evaluamos <b>${aH} = ${evalNeg ? '−' : ''}${bH}</b>:
+          </div>
+          <div class="text-xl py-2 text-slate-100">
+            R = (${evalNeg ? '−' : ''}${bH})<sup>${n}</sup> ${numSign} (${bH})<sup>${n}</sup>
+            = ${fmtMonoHtml(firstTermVal)} ${numSign} ${fmtMonoHtml(bn)}
+            = <b class="${esCero ? 'text-emerald-300' : 'text-rose-400'}">${esCero ? '0' : fmtMonoHtml(residuo)}</b>
+          </div>
+          <div class="text-xs ${esCero ? 'text-emerald-300' : 'text-rose-300'} font-semibold">
+            ${esCero ? '✅ Como el residuo es 0, la división es EXACTA (es cociente notable).' : '❌ Como el residuo es distinto de 0, la división NO es exacta.'}
+          </div>
+        `;
+      } else if (!exacta) {
+        const bn = powMono(mB, n);
+        const dosBn = fmtMonoHtml({ coef: bn.coef.mul(new Frac(2n, 1n)), vars: bn.vars });
+        document.getElementById('board').innerHTML = `
+          <div class="text-xs text-rose-300 font-bold">${regla}</div>
+          <div class="text-2xl flex flex-wrap items-center gap-2 py-2">
+            <span class="frac text-sky-300 font-bold"><span class="num">${numOrig}</span><span class="den">${denOrig}</span></span>
+            <span class="text-rose-400 text-base font-bold">→ NO es exacto (residuo = ${dosBn})</span>
+          </div>
+        `;
+      } else {
+        const pasosParen = [];
+        const terminosFinales = [];
+        for (let k = 0; k < n; k++) {
+          const ea = n - 1 - k;
+          const eb = k;
+          const sign = k === 0 ? '' : (alterno ? (k % 2 === 1 ? ' − ' : ' + ') : ' + ');
+          const signColor = (alterno && k % 2 === 1) ? 'text-rose-300' : 'text-emerald-300';
+
+          const pA = ea > 0 ? `(${aH})${ea > 1 ? `<sup>${ea}</sup>` : ''}` : '';
+          const pB = eb > 0 ? `(${bH})${eb > 1 ? `<sup>${eb}</sup>` : ''}` : '';
+          pasosParen.push(`<span class="${signColor}">${sign}${pA}${pB}</span>`);
+
+          const tMono = mulMono(powMono(mA, ea), powMono(mB, eb));
+          terminosFinales.push(`<span class="${signColor}">${sign}${fmtMonoHtml(tMono, true)}</span>`);
+        }
+
+        document.getElementById('board').innerHTML = `
+          <div class="text-xs text-slate-400">${regla}</div>
+
+          <!-- Paso 1: Enunciado y forma en paréntesis -->
+          <div class="text-xl flex flex-wrap items-center gap-2">
+            <span class="frac text-sky-300 font-bold"><span class="num">${numOrig}</span><span class="den">${denOrig}</span></span>
+            <span class="text-slate-400 font-bold">=</span>
+            <span class="frac text-amber-300 font-bold"><span class="num">${numParen}</span><span class="den">${denParen}</span></span>
+          </div>
+
+          <!-- Paso 2: Desarrollo en paréntesis (estilo video, con el igual) -->
+          <div class="text-xl flex flex-wrap items-center gap-1 pt-2 border-t border-slate-800">
+            <span class="text-slate-400 font-bold mr-2">=</span>
+            ${pasosParen.join('')}
+          </div>
+
+          <!-- Paso 3: Resultado final desarrollado (con el igual) -->
+          <div class="text-2xl flex flex-wrap items-center gap-1 pt-2 border-t border-slate-800 font-bold">
+            <span class="text-slate-400 mr-2">=</span>
+            ${terminosFinales.join('')}
+          </div>
+
+          <div class="border-t border-slate-700 pt-2 text-xs text-slate-300">
+            <b>Número de términos del cociente:</b> ${n} &nbsp;|&nbsp;
+            <b>Exponente inicial:</b> ${n - 1}
+          </div>
+        `;
+      }
+
+      renderGeom(caso, n);
+    }
+
+    document.getElementById('casoSelect').addEventListener('change', render);
+    document.getElementById('btnRender').addEventListener('click', render);
+    document.querySelectorAll('input[name="vistaModo"]').forEach(r => r.addEventListener('change', render));
+
+    function iniciarConDatos() {
+      const fA = document.getElementById('varA');
+      const fB = document.getElementById('varB');
+      activeField = fA;
+      fA.addEventListener('focusin', () => activeField = fA);
+      fB.addEventListener('focusin', () => activeField = fB);
+
+      if (window.CN_INIT) {
+        if (window.CN_INIT.caso) document.getElementById('casoSelect').value = window.CN_INIT.caso;
+        if (window.CN_INIT.a) fA.value = plainToLatex(window.CN_INIT.a);
+        if (window.CN_INIT.b) fB.value = plainToLatex(window.CN_INIT.b);
+        if (window.CN_INIT.n) document.getElementById('expN').value = window.CN_INIT.n;
+      }
+      render();
+    }
+
+    if (window.customElements && customElements.whenDefined) {
+      customElements.whenDefined('math-field').then(iniciarConDatos);
+    } else {
+      iniciarConDatos();
+    }
+  </script>
+</body>
+</html>

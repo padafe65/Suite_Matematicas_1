@@ -81,24 +81,7 @@
                class="w-full mt-1 text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-slate-50" />
       </div>
 
-<!-- Barra rápida estilo Symbolab -->
-      <div class="flex flex-wrap gap-1.5 items-center bg-slate-100 p-2 rounded-lg border border-slate-200">
-        <span class="text-[11px] font-bold text-slate-500 mr-1">Teclado rápido:</span>
-        <button type="button" class="key-btn" onclick="ins('^2')">□²</button>
-        <button type="button" class="key-btn" onclick="ins('^3')">□³</button>
-        <button type="button" class="key-btn" onclick="ins('^{#0}')">x<sup>□</sup></button>
-        <button type="button" class="key-btn" onclick="ins('\\frac{#0}{#1}')">
-          <span class="frac" style="font-size:0.75em;"><span class="num">□</span><span class="den">□</span></span>
-        </button>
-        <button type="button" class="key-btn" onclick="ins('a')">a</button>
-        <button type="button" class="key-btn" onclick="ins('b')">b</button>
-        <button type="button" class="key-btn" onclick="ins('x')">x</button>
-        <button type="button" class="key-btn" onclick="ins('y')">y</button>
-        <button type="button" class="key-btn" onclick="ins('z')">z</button>
-        <button type="button" class="key-btn" onclick="ins('+')">+</button>
-        <button type="button" class="key-btn" onclick="ins('-')">−</button>
-        <button type="button" class="key-btn" onclick="ins('(#0)')">(□)</button>
-      </div>
+      <!-- TECLADO_RAPIDO -->
 
       <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
         <div class="md:col-span-5">
@@ -114,7 +97,9 @@
             Acomodar
           </button>
         </div>
-      </div>      <div class="text-[11px] text-slate-500">
+      </div>
+
+      <div class="text-[11px] text-slate-500">
         Soporta múltiples letras (ej: <code>3a^3*b + 2a^2 + 2ab - 3</code>, <code>x^3*y^2*z + 2xy</code>) y fracciones (<code>1/2*a - 1/3*b</code>).
       </div>
     </div>
@@ -125,30 +110,11 @@
   </div>
 
   <script>
-    function gcd(a, b) {
-      a = a < 0n ? -a : a; b = b < 0n ? -b : b;
-      while (b !== 0n) { const t = a % b; a = b; b = t; }
-      return a || 1n;
-    }
-    class Frac {
-      constructor(n, d = 1n) {
-        if (d === 0n) throw new Error("División por cero");
-        if (d < 0n) { n = -n; d = -d; }
-        const g = gcd(n, d);
-        this.n = n / g; this.d = d / g;
-      }
-      isZero() { return this.n === 0n; }
-      isNeg() { return this.n < 0n; }
-      abs() { return new Frac(this.n < 0n ? -this.n : this.n, this.d); }
-      neg() { return new Frac(-this.n, this.d); }
-      add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
-      mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
-      div(o) { return new Frac(this.n * o.d, this.d * o.n); }
-      toHtml(absOnly = false) {
-        const f = absOnly ? this.abs() : this;
-        if (f.d === 1n) return `${f.n}`;
-        return `<span class="frac"><span class="num">${f.n}</span><span class="den">${f.d}</span></span>`;
-      }
+    // Métodos extra sobre la clase Frac centralizada en utils/teclado_matematico.py
+    if (typeof Frac !== 'undefined') {
+      if (!Frac.prototype.isNeg) Frac.prototype.isNeg = function() { return this.n < 0n; };
+      if (!Frac.prototype.abs)   Frac.prototype.abs   = function() { return new Frac(this.n < 0n ? -this.n : this.n, this.d); };
+      if (!Frac.prototype.div)   Frac.prototype.div   = function(o) { return new Frac(this.n * o.d, this.d * o.n); };
     }
 
     // Clave canónica de la parte literal: ej. {a:3, b:1} -> "a^3|b^1"
@@ -185,42 +151,16 @@
       return res;
     }
 
-    function parseFrac(s) {
-      s = s.replace(/\s+/g, '');
-      if (!s || s === '+') return new Frac(1n, 1n);
-      if (s === '-') return new Frac(-1n, 1n);
-      const m = s.match(/^([+-]?\d+)(?:\/(\d+))?$/);
-      if (!m) return new Frac(1n, 1n);
-      return new Frac(BigInt(m[1]), m[2] ? BigInt(m[2]) : 1n);
-    }
-
-    // Parsea polinomio multivariable -> Map(varKey -> Frac)
-    function parsePoly(raw) {
-      let s = raw.replace(/\s+/g, '').replace(/−/g, '-').replace(/\*/g, '').replace(/\(/g, '').replace(/\)/g, '');
+    // Usa el motor centralizado parsePoly() -> convierte a Map(varKey -> Frac)
+    function parsePolyMap(latexOrPlain) {
       const map = new Map();
-      if (!s) return map;
-      if (s[0] !== '+' && s[0] !== '-') s = '+' + s;
-      const terms = s.match(/[+-][^+-]+/g) || [];
+      const terms = parsePoly(latexOrPlain);
       for (const t of terms) {
-        const mCoef = t.match(/^([+-]?\d+(?:\/\d+)?|[+-])/);
-        const coefStr = mCoef ? mCoef[0] : '+1';
-        const coef = parseFrac(coefStr);
-        const rest = t.slice(coefStr.length);
-        const vars = {};
-        const varRegex = /([a-zA-Z])(?:\^(-?\d+))?/g;
-        let mv;
-        while ((mv = varRegex.exec(rest)) !== null) {
-          const v = mv[1];
-          const exp = mv[2] ? parseInt(mv[2], 10) : 1;
-          vars[v] = (vars[v] || 0) + exp;
-          if (vars[v] === 0) delete vars[v];
-        }
-        if (coef.isZero()) continue;
-        const key = varsToKey(vars);
-        const prev = map.get(key) || new Frac(0n, 1n);
-        const sum = prev.add(coef);
-        if (sum.isZero()) map.delete(key);
-        else map.set(key, sum);
+        if (!t.coef || t.coef.isZero()) continue;
+        const prev = map.get(t.key) || new Frac(0n, 1n);
+        const sum = prev.add(t.coef);
+        if (sum.isZero()) map.delete(t.key);
+        else map.set(t.key, sum);
       }
       return map;
     }
@@ -234,11 +174,15 @@
       return arr[0] || 'x';
     }
 
+    // Ordenamiento descendente (de mayor a menor) respecto a la letra principal
     function sortKeys(keys, mainVar) {
       return [...keys].sort((k1, k2) => {
         const v1 = keyToVars(k1), v2 = keyToVars(k2);
         const d1 = v1[mainVar] || 0, d2 = v2[mainVar] || 0;
         if (d1 !== d2) return d2 - d1;
+        const tot1 = Object.values(v1).reduce((s, e) => s + e, 0);
+        const tot2 = Object.values(v2).reduce((s, e) => s + e, 0);
+        if (tot1 !== tot2) return tot2 - tot1;
         return k1.localeCompare(k2);
       });
     }
@@ -323,8 +267,8 @@
     }
 
     function renderMult(strA, strB) {
-      const A = parsePoly(strA);
-      const B = parsePoly(strB);
+      const A = parsePolyMap(strA);
+      const B = parsePolyMap(strB);
       const mainVar = detectMainVar(A, B);
       const keysA = sortKeys(A.keys(), mainVar);
       const keysB = sortKeys(B.keys(), mainVar);
@@ -403,9 +347,9 @@
       `;
     }
 
-function renderDiv(strA, strB) {
-      const A0 = parsePoly(strA);
-      const D = parsePoly(strB);
+    function renderDiv(strA, strB) {
+      const A0 = parsePolyMap(strA);
+      const D = parsePolyMap(strB);
       if (D.size === 0) throw new Error("El divisor no puede ser cero.");
       const mainVar = detectMainVar(A0, D);
       let R = new Map(A0);
@@ -495,7 +439,7 @@ function renderDiv(strA, strB) {
         <tr>${renderDivRow(p.restoMap, 'text-slate-100 pb-2', true)}</tr>
       `).join('');
 
-      const calcHtml = pasos.map(p => `
+      const calcHtml = pasos.length ? pasos.map(p => `
         <div class="bg-slate-800/70 rounded px-3 py-1.5 text-sm">
           <span class="text-amber-300 font-bold">${p.idx}.° cociente:</span>
           <span class="frac"><span class="num">${p.rLead}</span><span class="den">${p.dLead}</span></span>
@@ -504,7 +448,11 @@ function renderDiv(strA, strB) {
           <span class="text-lime-300">(${p.qTerm})·(${fmtPolyInline(D, mainVar)}) = ${p.prodInline}</span>
           <span class="text-slate-400 text-xs">→ cambiar signo: ${p.opuestoInline}</span>
         </div>
-      `).join('');
+      `).join(''): `<div class="bg-slate-800/70 rounded px-3 py-2 text-sm text-amber-300">
+             El grado del dividendo respecto a <b>${mainVar}</b> (${A0.size ? (keyToVars(sortKeys(A0.keys(), mainVar)[0])[mainVar] || 0) : 0})
+             es menor que el grado del divisor (${dDeg}). La división entera no procede (cociente = 0 y residuo = dividendo).
+           </div>`;
+
 
       ultimoResultadoPlain = polyToPlain(cociente, mainVar);
 
@@ -549,35 +497,16 @@ function renderDiv(strA, strB) {
       activeField.executeCommand(['insert', latexSnippet]);
     }
 
-    // Convierte LaTeX de MathLive -> sintaxis que ya entiende parsePoly()
-    function latexToPlain(latex) {
-      return (latex || '')
-        .replace(/\\left|\\right/g, '')
-        .replace(/\\cdot|\\times/g, '*')
-        .replace(/−/g, '-')
-        .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
-        .replace(/\^\{([^{}]+)\}/g, '^$1')
-        .replace(/\{|\}/g, '')
-        .replace(/\s+/g, '');
-    }
-
-    function plainToLatex(s) {
-      return (s || '')
-        .replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}')
-        .replace(/\*/g, '')
-        .replace(/\^(-?\d+)/g, '^{$1}');
-    }
-
     function resolver() {
       actualizarLabels();
       const modo = document.getElementById('modoSelect').value;
-      const a = latexToPlain(document.getElementById('inputA').value);
-      const b = latexToPlain(document.getElementById('inputB').value);
+      const a = document.getElementById('inputA').value;
+      const b = document.getElementById('inputB').value;
       const enun = document.getElementById('enunciado');
       if (enun && (!enun.value.trim() || enun.value.startsWith('Multiplicar ') || enun.value.startsWith('Dividir '))) {
         enun.value = modo === 'multiplicacion'
-          ? `Multiplicar (${a}) por (${b}).`
-          : `Dividir (${a}) entre (${b}).`;
+          ? `Multiplicar (${latexToPlain(a)}) por (${latexToPlain(b)}).`
+          : `Dividir (${latexToPlain(a)}) entre (${latexToPlain(b)}).`;
       }
       try {
         if (modo === 'multiplicacion') renderMult(a, b);
@@ -590,7 +519,6 @@ function renderDiv(strA, strB) {
     document.getElementById('modoSelect').addEventListener('change', resolver);
     document.getElementById('btnResolver').addEventListener('click', resolver);
 
-    // Esperar a que MathLive termine de inicializar <math-field>
     function iniciarConDatos() {
       const fA = document.getElementById('inputA');
       const fB = document.getElementById('inputB');

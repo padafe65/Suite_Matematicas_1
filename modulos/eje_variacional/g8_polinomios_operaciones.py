@@ -9,6 +9,7 @@ from sympy.parsing.sympy_parser import (
     implicit_multiplication_application,
     convert_xor,
 )
+from utils.teclado_matematico import inyectar_teclado_rapido
 
 TRANS = standard_transformations + (implicit_multiplication_application, convert_xor)
 
@@ -256,6 +257,7 @@ def render():
             payload = json.dumps(st.session_state["baldor_data"], ensure_ascii=False)
             inyeccion = f"<script>window.BALDOR_INIT = {payload};</script>"
             html = html.replace("</head>", f"{inyeccion}\n</head>")
+            html = inyectar_teclado_rapido(html)
             components.html(html, height=760, scrolling=True)
         else:
             st.warning("No se encontró el archivo visualizadores/baldor_arrastrar.html")
