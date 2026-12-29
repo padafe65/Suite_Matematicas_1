@@ -104,81 +104,17 @@
   </div>
 
   <script>
-let dragged = null;
+    // Usa Frac, gcdBig, powBig, latexToPlain, plainToLatex, splitTerms y parsePoly
+    // centralizados en utils/teclado_matematico.py
+
+    let dragged = null;
     let currentCols = [];
     let activeField = null;
-
-    // --- Fracciones exactas con BigInt ---
-    function gcd(a, b) {
-      a = a < 0n ? -a : a; b = b < 0n ? -b : b;
-      while (b !== 0n) { const t = a % b; a = b; b = t; }
-      return a || 1n;
-    }
-    function powBig(base, exp) {
-      let r = 1n;
-      for (let i = 0; i < exp; i++) r *= base;
-      return r;
-    }
-    class Frac {
-      constructor(n, d = 1n) {
-        if (d === 0n) throw new Error("Denominador cero");
-        if (d < 0n) { n = -n; d = -d; }
-        const g = gcd(n, d);
-        this.n = n / g; this.d = d / g;
-      }
-      add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
-      sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
-      mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
-      neg()  { return new Frac(-this.n, this.d); }
-      isZero() { return this.n === 0n; }
-      toStr() { return `${this.n}/${this.d}`; }
-      static fromStr(s) {
-        if (s.includes('/')) {
-          const [a, b] = s.split('/');
-          return new Frac(BigInt(a), BigInt(b));
-        }
-        if (s.includes('.')) {
-          const dec = s.split('.')[1].length;
-          const d = powBig(10n, dec);
-          return new Frac(BigInt(s.replace('.', '')), d);
-        }
-        return new Frac(BigInt(s), 1n);
-      }
-      toHtml(absOnly = false) {
-        const n = absOnly && this.n < 0n ? -this.n : this.n;
-        if (this.d === 1n) return `${n}`;
-        return `<span class="inline-flex flex-col items-center align-middle leading-none text-[0.85em] mx-0.5"><span class="border-b border-current px-1 pb-[1px]">${n}</span><span class="px-1 pt-[1px]">${this.d}</span></span>`;
-      }
-    }
 
     function ins(latexSnippet) {
       if (!activeField) activeField = document.getElementById('polyA');
       activeField.focus();
       activeField.executeCommand(['insert', latexSnippet]);
-    }
-
-    function latexToPlain(latex) {
-      return (latex || '')
-        .replace(/\\left|\\right/g, '')
-        .replace(/\\cdot|\\times/g, '*')
-        .replace(/−/g, '-')
-        // Fracciones con/sin llaves (permitiendo signo negativo en el numerador, ej: \frac{-7}{2})
-        .replace(/\\d?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '($1/$2)')
-        .replace(/\\d?frac\s*\{([^{}]+)\}\s*([0-9a-zA-Z])/g, '($1/$2)')
-        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*\{([^{}]+)\}/g, '($1/$2)')
-        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*([0-9a-zA-Z])/g, '($1/$2)')
-        .replace(/\^\{([^{}]+)\}/g, '^($1)')
-        .replace(/\^(-?[0-9a-zA-Z])/g, '^($1)')
-        .replace(/\{|\}/g, '')
-        .replace(/\s+/g, '');
-    }
-
-    function plainToLatex(s) {
-      return (s || '')
-        .replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}')
-        .replace(/\*/g, '')
-        .replace(/\^\(([^)]+)\)/g, '^{$1}')
-        .replace(/\^(-?[0-9a-zA-Z]+)/g, '^{$1}');
     }
 
     const ROW_META = {
@@ -194,69 +130,6 @@ let dragged = null;
       ab_menos_cd: { rows: ['A', 'B', 'C', 'D'], negRows: ['C'], enunciado: 'De la suma (A + B) restar la diferencia (C − D) → A + B − C + D.' },
       d_menos_abc: { rows: ['D', 'A', 'B', 'C'], negRows: ['A', 'B', 'C'], enunciado: 'Restar la suma (A + B + C) de D → D − A − B − C.' },
     };
-
-    // Separa términos respetando + y - dentro de paréntesis (como (-7/2) o ^(n+1))
-    function splitTerms(str) {
-      const terms = [];
-      let cur = '';
-      let depth = 0;
-      for (let i = 0; i < str.length; i++) {
-        const ch = str[i];
-        if (ch === '(') depth++;
-        else if (ch === ')') depth = Math.max(0, depth - 1);
-        if ((ch === '+' || ch === '-') && depth === 0 && cur.length > 0) {
-          terms.push(cur);
-          cur = ch;
-        } else {
-          cur += ch;
-        }
-      }
-      if (cur.length > 0) terms.push(cur);
-      return terms;
-    }
-
-    function parsePoly(latexStr) {
-      const clean = latexToPlain(latexStr).replace(/\*\*/g, '^').replace(/\*/g, '');
-      const parts = splitTerms(clean);
-      return parts.map(raw => {
-        let s = raw;
-        let coef = new Frac(1n, 1n);
-
-        // Maneja signos consecutivos al inicio (ej: -(-7/2) -> +7/2)
-        while (s.startsWith('-') || s.startsWith('+')) {
-          if (s.startsWith('-')) coef = coef.neg();
-          s = s.slice(1);
-        }
-        if (!s) return null;
-
-        const partsVar = [];
-        // Soporta: (-7/2), 3^(5), 4/3, 5, x^(2), y^(n+1), z
-        const tokenRe = /\(([+-]?\d+)\/([+-]?\d+)\)|(\d+(?:\.\d+)?)(?:\^\((\d+)\))?|([a-zA-Z])(?:\^\(([^)]+)\))?/g;
-        let m;
-        let matched = false;
-        while ((m = tokenRe.exec(s)) !== null) {
-          matched = true;
-          if (m[1] !== undefined && m[2] !== undefined) {
-            coef = coef.mul(new Frac(BigInt(m[1]), BigInt(m[2])));
-          } else if (m[3] !== undefined) {
-            const baseFrac = Frac.fromStr(m[3]);
-            if (m[4] !== undefined) {
-              const e = parseInt(m[4], 10);
-              coef = coef.mul(new Frac(powBig(baseFrac.n, e), powBig(baseFrac.d, e)));
-            } else {
-              coef = coef.mul(baseFrac);
-            }
-          } else if (m[5] !== undefined) {
-            partsVar.push({ v: m[5], e: m[6] || '1' });
-          }
-        }
-        if (!matched) return null;
-
-        partsVar.sort((a, b) => a.v.localeCompare(b.v));
-        const key = partsVar.map(p => `${p.v}^${p.e}`).join('|');
-        return { coef, key };
-      }).filter(Boolean);
-    }
 
     function labelFromKey(key) {
       if (!key) return 'Indep. (#)';

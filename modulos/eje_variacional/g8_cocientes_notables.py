@@ -4,6 +4,15 @@ import streamlit as st
 import streamlit.components.v1 as components
 import sympy as sp
 from utils.teclado_matematico import inyectar_teclado_rapido
+import re
+from collections import defaultdict
+from sympy.parsing.sympy_parser import (
+    parse_expr,
+    standard_transformations,
+    implicit_multiplication_application,
+    convert_xor,
+)
+TRANS = standard_transformations + (implicit_multiplication_application, convert_xor)
 
 MAP_CASO_SELECT = {
     "(a^n - b^n) / (a - b)": "general_resta",
@@ -18,6 +27,37 @@ def _cargar_banco_cn():
     if ruta.exists():
         return json.loads(ruta.read_text(encoding="utf-8"))
     return []
+
+def _normalizar_monomio(raw: str) -> str:
+    """Evalúa todos los coeficientes y potencias numéricas y ordena la parte literal."""
+    s = raw.replace(" ", "").replace("−", "-").replace("**", "^").replace("*", "")
+    if not s:
+        return "1"
+    signo = -1 if s.startswith("-") else 1
+    s = s.lstrip("+-")
+
+    coef = sp.Integer(signo)
+    exps = defaultdict(int)
+
+    for num, num_exp, var, var_exp in re.findall(r"(\d+(?:/\d+)?)(?:\^(-?\d+))?|([a-zA-Z])(?:\^(-?\d+))?", s):
+        if num:
+            val = sp.Rational(num)
+            if num_exp:
+                val = val ** int(num_exp)
+            coef *= val
+        elif var:
+            exps[var] += int(var_exp) if var_exp else 1
+
+    partes = []
+    if coef != 1 or not exps:
+        partes.append(str(coef))
+    for v in sorted(exps.keys()):
+        e = exps[v]
+        if e == 1:
+            partes.append(v)
+        elif e != 0:
+            partes.append(f"{v}^{e}")
+    return "*".join(partes) if partes else "1"
 
 
 def render():
@@ -126,6 +166,12 @@ def render():
         btn_send = b2.button("📤 Enviar al Visualizador Gráfico (Pestaña 4)", key="send_cn_calc", use_container_width=True)
 
         if btn_send:
+            try:
+                a_clean = str(sp.simplify(parse_expr(a_str.strip(), transformations=TRANS))).replace("**", "^")
+                b_clean = str(sp.simplify(parse_expr(b_str.strip(), transformations=TRANS))).replace("**", "^")
+            except Exception:
+                a_clean, b_clean = a_str, b_str
+
             caso_html = MAP_CASO_SELECT[caso]
             if caso_html == "general_resta" and n == 2:
                 caso_html = "dif_cuad_resta"
@@ -138,16 +184,16 @@ def render():
 
             st.session_state["cn_init_data"] = {
                 "caso": caso_html,
-                "a": a_str,
-                "b": b_str,
+                "a": a_clean,
+                "b": b_clean,
                 "n": n,
             }
             st.success("¡Enviado! Abre la pestaña «4. Visualizador Gráfico (HTML)».")
 
         if btn_calc:
             try:
-                a_expr = sp.sympify(a_str.replace("^", "**"))
-                b_expr = sp.sympify(b_str.replace("^", "**"))
+                a_expr = parse_expr(a_str.strip(), transformations=TRANS)
+                b_expr = parse_expr(b_str.strip(), transformations=TRANS)
 
                 if caso == "(a^n + b^n) / (a - b)":
                     residuo = sp.expand(2 * b_expr**n)

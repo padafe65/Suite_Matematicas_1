@@ -138,8 +138,8 @@ JS_MOTOR_ALGEBRA = """
     return (s || '')
       .replace(/(\\d+)\\/(\\d+)/g, '\\\\frac{$1}{$2}')
       .replace(/\\*/g, '')
-      .replace(/\\^\\(([^)]+)\\)/g, '^{$1}')
-      .replace(/\\^(-?[0-9a-zA-Z]+)/g, '^{$1}');
+      .replace(/\\^\\(([^)]+)\\)/g, '^{$1} ')
+      .replace(/\\^(-?[0-9a-zA-Z]+)/g, '^{$1} ');
   }
 
   function splitTerms(str) {

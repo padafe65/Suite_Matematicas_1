@@ -72,10 +72,7 @@
         </select>
       </div>
 
-      <!-- Barra rápida estilo Symbolab -->
-      <div class="flex flex-wrap gap-1.5 items-center bg-slate-100 p-2 rounded-lg border border-slate-200">
-        <!-- TECLADO_RAPIDO -->
-      </div>
+      <!-- TECLADO_RAPIDO -->
 
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
         <div class="md:col-span-4">
@@ -126,67 +123,7 @@
   </div>
 
   <script>
-    // Fracciones exactas con BigInt
-    function gcd(a, b) {
-      a = a < 0n ? -a : a; b = b < 0n ? -b : b;
-      while (b !== 0n) { const t = a % b; a = b; b = t; }
-      return a || 1n;
-    }
-    function powBig(base, exp) {
-      let r = 1n;
-      for (let i = 0; i < exp; i++) r *= base;
-      return r;
-    }
-    class Frac {
-      constructor(n, d = 1n) {
-        if (d === 0n) throw new Error("Denominador cero");
-        if (d < 0n) { n = -n; d = -d; }
-        const g = gcd(n, d);
-        this.n = n / g; this.d = d / g;
-      }
-      pow(e) { return new Frac(powBig(this.n, e), powBig(this.d, e)); }
-      mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
-      add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
-      sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
-      neg() { return new Frac(-this.n, this.d); }
-      isZero() { return this.n === 0n; }
-      toHtml(absOnly = false) {
-        const n = absOnly && this.n < 0n ? -this.n : this.n;
-        if (this.d === 1n) return `${n}`;
-        return `<span class="frac"><span class="num">${n}</span><span class="den">${this.d}</span></span>`;
-      }
-    }
-
-    function latexToPlain(latex) {
-      return (latex || '')
-        .replace(/\\left|\\right/g, '')
-        .replace(/\\cdot|\\times/g, '*')
-        .replace(/−/g, '-')
-        // Evalúa raíces cuadradas numéricas exactas: \sqrt{4} -> 2, \sqrt4 -> 2
-        .replace(/\\sqrt\s*\{(\d+)\}/g, (_, n) => {
-          const r = Math.sqrt(Number(n));
-          return Number.isInteger(r) ? String(r) : `sqrt(${n})`;
-        })
-        .replace(/\\sqrt\s*(\d+)/g, (_, n) => {
-          const r = Math.sqrt(Number(n));
-          return Number.isInteger(r) ? String(r) : `sqrt(${n})`;
-        })
-        // Fracciones con o sin llaves
-        .replace(/\\d?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '$1/$2')
-        .replace(/\\d?frac\s*\{([^{}]+)\}\s*([0-9a-zA-Z])/g, '$1/$2')
-        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*\{([^{}]+)\}/g, '$1/$2')
-        .replace(/\\d?frac\s*([0-9a-zA-Z])\s*([0-9a-zA-Z])/g, '$1/$2')
-        .replace(/\^\{([^{}]+)\}/g, '^$1')
-        .replace(/\{|\}/g, '')
-        .replace(/\s+/g, '');
-    }
-
-    function plainToLatex(s) {
-      return (s || '')
-        .replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}')
-        .replace(/\*/g, '')
-        .replace(/\^(-?\d+)/g, '^{$1}');
-    }
+    // Usa Frac, powBig, latexToPlain y plainToLatex centralizados en utils/teclado_matematico.py
 
     // Parsea monomio con fracción y variables en CUALQUIER orden (ej: "3/2x", "x3/2", "x*3/2", "2y^2")
     function parseMono(raw) {
@@ -198,7 +135,6 @@
       else if (s.startsWith('+')) { s = s.slice(1); }
 
       const vars = {};
-      // Lee en cualquier orden: fracciones/números (coeficientes) o letras con exponente (variables)
       const tokenRe = /(\d+\/\d+|\d+)|([a-zA-Z])(?:\^(-?\d+))?/g;
       let m;
       while ((m = tokenRe.exec(s)) !== null) {
@@ -445,8 +381,8 @@
 
       if (window.CN_INIT) {
         if (window.CN_INIT.caso) document.getElementById('casoSelect').value = window.CN_INIT.caso;
-        if (window.CN_INIT.a) fA.value = plainToLatex(window.CN_INIT.a);
-        if (window.CN_INIT.b) fB.value = plainToLatex(window.CN_INIT.b);
+        if (window.CN_INIT.a) fA.setValue(plainToLatex(window.CN_INIT.a).replace(/\}\s*([a-zA-Z])/g, '}\\,$1'));
+        if (window.CN_INIT.b) fB.setValue(plainToLatex(window.CN_INIT.b).replace(/\}\s*([a-zA-Z])/g, '}\\,$1'));
         if (window.CN_INIT.n) document.getElementById('expN').value = window.CN_INIT.n;
       }
       render();
